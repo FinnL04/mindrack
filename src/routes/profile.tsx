@@ -60,7 +60,7 @@ function ProfilePage() {
   function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     const g = Number(goalH.replace(",", "."));
-    if (!Number.isFinite(g) || g < 0 || g > 168) return toast.error("Wochenziel zwischen 0 und 168 Stunden.");
+    if (!Number.isFinite(g) || g < 0 || g > 168) { toast.error("Wochenziel zwischen 0 und 168 Stunden."); return; }
     actions.updateProfile({ name: name.trim(), weeklyGoalMinutes: Math.round(g * 60) });
     toast.success("Profil gespeichert");
   }

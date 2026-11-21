@@ -165,7 +165,7 @@ function BookPicker({ books, value, onChange }: { books: Book[]; value: string |
   );
 }
 
-function SessionSetup({ category, books, initialBookId, onBack }: { category: CategoryId; books: Book[]; initialBookId?: string; onBack: () => void }) {
+function SessionSetup({ category, books, initialBookId, onBack }: { category: CategoryId; books: Book[]; initialBookId?: string | undefined; onBack: () => void }) {
   const c = getCategory(category);
   const firstOpen = books.find((b) => b.status === "reading") ?? books.find((b) => b.status !== "completed");
   const [title, setTitle] = useState("");
@@ -324,7 +324,7 @@ function ActiveTimer({ active, books }: { active: ActiveSession; books: Book[] }
   );
 }
 
-function FinishDialog({ open, onOpenChange, active, book, elapsed }: { open: boolean; onOpenChange: (o: boolean) => void; active: ActiveSession; book?: Book; elapsed: number }) {
+function FinishDialog({ open, onOpenChange, active, book, elapsed }: { open: boolean; onOpenChange: (o: boolean) => void; active: ActiveSession; book?: Book | undefined; elapsed: number }) {
   const navigate = useNavigate();
   const [endPage, setEndPage] = useState("");
   const [title, setTitle] = useState(active.title);

@@ -52,7 +52,7 @@ export function BookFormDialog({
     e.preventDefault();
     const tp = Number(totalPages);
     const cp = Number(currentPage || 0);
-    if (cp > tp) return toast.error(`Die aktuelle Seite darf nicht größer als ${tp} sein.`);
+    if (cp > tp) { toast.error(`Die aktuelle Seite darf nicht größer als ${tp} sein.`); return; }
     try {
       const input = { title, author, cover: cover.trim(), totalPages: tp, currentPage: cp };
       if (book) {

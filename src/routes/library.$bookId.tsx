@@ -77,7 +77,7 @@ function BookDetail() {
   function savePosition() {
     if (!book) return;
     const p = Number(page);
-    if (!Number.isFinite(p) || p < 0 || p > book.totalPages) return toast.error(`Bitte eine Seite zwischen 0 und ${book.totalPages} eingeben.`);
+    if (!Number.isFinite(p) || p < 0 || p > book.totalPages) { toast.error(`Bitte eine Seite zwischen 0 und ${book.totalPages} eingeben.`); return; }
     actions.updateBook(book.id, { currentPage: p });
     toast.success(`Leseposition: Seite ${p}`);
     setPositioning(false);
