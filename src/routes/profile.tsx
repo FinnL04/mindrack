@@ -12,6 +12,7 @@ import { actions, useAppData } from "@/lib/mindtrack/store";
 import { fileToDataUrl } from "@/lib/mindtrack/image";
 import { formatProfileTime, formatNumber } from "@/lib/mindtrack/format";
 import { totalMs } from "@/lib/mindtrack/stats";
+import { setTheme, useTheme } from "@/lib/mindtrack/theme";
 import { Card, PageHeader, SectionTitle } from "@/components/mt/primitives";
 
 export const Route = createFileRoute("/profile")({ head: () => ({ meta: [{ title: "Profil – MindTrack" }, { name: "description", content: "Name, Wochenziel und deine Daten in MindTrack verwalten." }] }), component: ProfilePage });
@@ -19,11 +20,11 @@ const PLANNED = [{ icon: Cloud, title: "Konto & Cloud-Sync", text: "Daten auf me
 
 function ProfilePage() {
   const data = useAppData();
-  const [name, setName] = useState(data.profile.name), [goalH, setGoalH] = useState(String(data.profile.weeklyGoalMinutes / 60)), [resetting, setResetting] = useState(false), [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [name, setName] = useState(data.profile.name), [goalH, setGoalH] = useState(String(data.profile.weeklyGoalMinutes / 60)), [resetting, setResetting] = useState(false);
+  const theme = useTheme();
   const avatarRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
   useEffect(() => { setName(data.profile.name); setGoalH(String(data.profile.weeklyGoalMinutes / 60)); }, [data.profile.name, data.profile.weeklyGoalMinutes]);
-  useEffect(() => { setTheme(window.localStorage.getItem("mindtrack:theme") === "light" ? "light" : "dark"); }, []);
-  function chooseTheme(next: "light" | "dark") { setTheme(next); window.localStorage.setItem("mindtrack:theme", next); document.documentElement.classList.toggle("dark", next === "dark"); }
+  function chooseTheme(next: "light" | "dark") { setTheme(next); }
   function saveProfile(e: React.FormEvent) { e.preventDefault(); const g = Number(goalH.replace(",", ".")); if (!Number.isFinite(g) || g < 0 || g > 168) { toast.error("Wochenziel zwischen 0 und 168 Stunden."); return; } actions.updateProfile({ name: name.trim(), weeklyGoalMinutes: Math.round(g * 60) }); toast.success("Profil gespeichert"); }
   async function onAvatar(e: React.ChangeEvent<HTMLInputElement>) { const f = e.target.files?.[0]; if (!f) return; try { actions.updateProfile({ avatar: await fileToDataUrl(f, 200) }); toast.success("Profilbild aktualisiert"); } catch (err) { toast.error((err as Error).message); } e.target.value = ""; }
   function exportData() { const blob = new Blob([actions.exportJson()], { type: "application/json" }), url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = `mindtrack-export-${format(new Date(), "yyyy-MM-dd")}.json`; a.click(); URL.revokeObjectURL(url); toast.success("Export heruntergeladen"); }

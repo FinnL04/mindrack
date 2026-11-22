@@ -65,8 +65,8 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* MindTrack is dark-only: deep ink background, violet accent. */
-:root {
+/* Dark theme (default): deep ink background, violet accent. */
+.dark {
   --radius: 1rem;
   --background: oklch(0.145 0.011 265);
   --foreground: oklch(0.97 0.005 270);
@@ -119,6 +119,64 @@
   --sidebar-accent-foreground: oklch(0.97 0.005 270);
   --sidebar-border: oklch(1 0 0 / 6%);
   --sidebar-ring: var(--ring);
+  --hero-border: oklch(1 0 0 / 8%);
+}
+
+/* Light theme: warm paper background, same violet accent with deeper category tones for contrast. */
+:root {
+  --radius: 1rem;
+  --background: oklch(0.975 0.006 275);
+  --foreground: oklch(0.2 0.02 270);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 270);
+  --surface: oklch(0.965 0.008 275);
+  --surface-2: oklch(0.93 0.012 275);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.02 270);
+  --primary: oklch(0.55 0.22 281);
+  --primary-glow: oklch(0.52 0.2 278);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.015 275);
+  --secondary-foreground: oklch(0.25 0.02 270);
+  --muted: oklch(0.94 0.01 275);
+  --muted-foreground: oklch(0.48 0.02 270);
+  --accent: oklch(0.93 0.04 281);
+  --accent-foreground: oklch(0.25 0.04 278);
+  --destructive: oklch(0.56 0.21 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.58 0.15 155);
+  --border: oklch(0.2 0.02 270 / 10%);
+  --input: oklch(0.2 0.02 270 / 14%);
+  --ring: oklch(0.55 0.22 281 / 50%);
+
+  --cat-lesen: oklch(0.68 0.15 65);
+  --cat-lernen: oklch(0.56 0.16 245);
+  --cat-skills: oklch(0.55 0.21 290);
+  --cat-hoeren: oklch(0.6 0.19 355);
+  --cat-praxis: oklch(0.6 0.14 160);
+
+  --chart-1: var(--cat-lesen);
+  --chart-2: var(--cat-lernen);
+  --chart-3: var(--cat-skills);
+  --chart-4: var(--cat-hoeren);
+  --chart-5: var(--cat-praxis);
+
+  --gradient-primary: linear-gradient(135deg, var(--primary), oklch(0.62 0.19 270));
+  --gradient-hero: radial-gradient(120% 140% at 0% 0%, oklch(0.6 0.215 281 / 16%) 0%, transparent 55%),
+    radial-gradient(90% 120% at 100% 100%, oklch(0.6 0.16 245 / 12%) 0%, transparent 60%),
+    linear-gradient(160deg, oklch(0.99 0.006 280), oklch(0.96 0.012 275));
+  --shadow-card: 0 1px 2px 0 oklch(0.2 0.02 270 / 5%), 0 12px 32px -18px oklch(0.2 0.03 270 / 25%);
+  --shadow-glow: 0 10px 30px -12px oklch(0.55 0.22 281 / 45%);
+
+  --sidebar: oklch(0.995 0.003 275);
+  --sidebar-foreground: oklch(0.2 0.02 270);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.94 0.02 278);
+  --sidebar-accent-foreground: oklch(0.2 0.02 270);
+  --sidebar-border: oklch(0.2 0.02 270 / 8%);
+  --sidebar-ring: var(--ring);
+  --hero-border: oklch(0.2 0.02 270 / 8%);
 }
 
 @layer base {
@@ -126,6 +184,9 @@
     border-color: var(--color-border);
   }
   html {
+    color-scheme: light;
+  }
+  html.dark {
     color-scheme: dark;
   }
   body {
@@ -159,7 +220,7 @@
 
 @utility hero-surface {
   background: var(--gradient-hero);
-  border: 1px solid oklch(1 0 0 / 8%);
+  border: 1px solid var(--hero-border);
   border-radius: var(--radius-3xl);
   box-shadow: var(--shadow-card);
 }

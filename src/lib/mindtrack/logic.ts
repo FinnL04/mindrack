@@ -45,6 +45,7 @@ export function applyReadingPosition(book: Book, page: number, now: number): Boo
     ...book,
     currentPage: clamped,
     status,
+    wishlisted: clamped > 0 ? false : (book.wishlisted ?? false),
     completedAt: status === "completed" ? (book.completedAt ?? now) : null,
   };
 }
@@ -52,4 +53,45 @@ export function applyReadingPosition(book: Book, page: number, now: number): Boo
 export function bookProgress(book: Pick<Book, "currentPage" | "totalPages">): number {
   if (!book.totalPages) return 0;
   return Math.min(100, Math.round((book.currentPage / book.totalPages) * 100));
+}
+
+/**
+ * Topic suggestions for a category: the user's most recent distinct titles first
+ * (newest first), then the category's defaults, without duplicates (case-insensitive).
+ */
+export function topicSuggestions(
+  sessions: ReadonlyArray<{ category: string; title: string; startedAt: number }>,
+  category: string,
+  defaults: readonly string[],
+  limit = 6,
+  maxRecent = 4,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (t: string) => {
+    const key = t.trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    out.push(t.trim());
+    return true;
+  };
+  const recent = [...sessions].filter((s) => s.category === category).sort((a, b) => b.startedAt - a.startedAt);
+  let recentCount = 0;
+  for (const s of recent) {
+    if (recentCount >= maxRecent || out.length >= limit) break;
+    if (add(s.title)) recentCount++;
+  }
+  for (const d of defaults) {
+    if (out.length >= limit) break;
+    add(d);
+  }
+  return out;
+}
+
+/** Combine a local calendar day (yyyy-MM-dd) and a time (HH:mm) into a timestamp. */
+export function combineDayAndTime(day: string, time: string): number {
+  const [y, mo, d] = day.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  if (!y || !mo || !d || h == null || mi == null || Number.isNaN(h) || Number.isNaN(mi)) return Number.NaN;
+  return new Date(y, mo - 1, d, h, mi, 0, 0).getTime();
 }

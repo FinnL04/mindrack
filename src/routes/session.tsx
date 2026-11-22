@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { format } from "date-fns";
-import { BookPlus, Check, ChevronLeft, Pause, Play, Square, Trash2 } from "lucide-react";
+import { addDays, format, isSameDay, startOfDay } from "date-fns";
+import { de } from "date-fns/locale";
+import { BookPlus, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, History, Pause, Play, Square, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -22,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { actions, useAppData } from "@/lib/mindtrack/store";
 import { CATEGORIES, getCategory } from "@/lib/mindtrack/categories";
-import { computePagesRead, elapsedMs, validatePages } from "@/lib/mindtrack/logic";
+import { combineDayAndTime, computePagesRead, elapsedMs, topicSuggestions, validatePages } from "@/lib/mindtrack/logic";
 import { formatClock, formatDuration } from "@/lib/mindtrack/format";
 import { useNow } from "@/hooks/use-now";
 import { CategoryIcon, PageHeader, tint } from "@/components/mt/primitives";
@@ -116,14 +119,43 @@ function CategoryPicker({ onPick, value }: { onPick: (c: CategoryId) => void; va
   );
 }
 
+function sortForPicker(books: Book[]): Book[] {
+  const rank = (b: Book) => (b.status === "reading" ? 0 : b.wishlisted ? 2 : 1);
+  return books.filter((b) => b.status !== "completed").sort((x, y) => rank(x) - rank(y) || y.createdAt - x.createdAt);
+}
+
+const PICKER_LIMIT = 4;
+
 function BookPicker({ books, value, onChange }: { books: Book[]; value: string | null; onChange: (id: string | null) => void }) {
   const [adding, setAdding] = useState(false);
-  const open = books.filter((b) => b.status !== "completed");
+  const [showAll, setShowAll] = useState(false);
+  const [q, setQ] = useState("");
+  const open = useMemo(() => sortForPicker(books), [books]);
+  const visible = useMemo(() => {
+    if (showAll) {
+      const query = q.trim().toLowerCase();
+      return query ? open.filter((b) => b.title.toLowerCase().includes(query) || b.author.toLowerCase().includes(query)) : open;
+    }
+    const first = open.slice(0, PICKER_LIMIT);
+    const selected = value ? open.find((b) => b.id === value) : undefined;
+    // Keep the chosen book visible even if it isn't among the first four.
+    return selected && !first.includes(selected) ? [...first.slice(0, PICKER_LIMIT - 1), selected] : first;
+  }, [open, showAll, q, value]);
+  const hidden = open.length - PICKER_LIMIT;
+
   return (
     <div className="space-y-2">
-      <Label>Buch</Label>
+      <div className="flex items-center justify-between">
+        <Label>Buch</Label>
+        {showAll && open.length > PICKER_LIMIT && (
+          <button type="button" onClick={() => { setShowAll(false); setQ(""); }} className="text-xs font-semibold text-primary-glow hover:underline">
+            Weniger anzeigen
+          </button>
+        )}
+      </div>
+      {showAll && open.length > 6 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buch suchen" className="h-10" />}
       <div className="grid gap-2 sm:grid-cols-2">
-        {open.map((b) => (
+        {visible.map((b) => (
           <button
             key={b.id}
             type="button"
@@ -137,11 +169,20 @@ function BookPicker({ books, value, onChange }: { books: Book[]; value: string |
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">{b.title}</p>
               <p className="text-xs text-muted-foreground">
-                Seite {b.currentPage} / {b.totalPages}
+                {b.wishlisted && b.currentPage === 0 ? "Vorgemerkt · " : ""}Seite {b.currentPage} / {b.totalPages}
               </p>
             </div>
           </button>
         ))}
+        {!showAll && hidden > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface p-3 text-sm font-semibold text-foreground hover:bg-surface-2 sm:col-span-2"
+          >
+            <ChevronDown className="size-4" /> Alle Bücher anzeigen ({open.length})
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onChange(null)}
@@ -165,9 +206,31 @@ function BookPicker({ books, value, onChange }: { books: Book[]; value: string |
   );
 }
 
+function TopicSuggestions({ category, onPick }: { category: CategoryId; onPick: (t: string) => void }) {
+  const { sessions } = useAppData();
+  const c = getCategory(category);
+  const items = useMemo(() => topicSuggestions(sessions, category, c.suggestions), [sessions, category, c.suggestions]);
+  const recent = new Set(topicSuggestions(sessions, category, [], 4).map((t) => t.toLowerCase()));
+  return (
+    <div className="flex flex-wrap gap-2 pt-1">
+      {items.map((s) => (
+        <button
+          key={s}
+          type="button"
+          onClick={() => onPick(s)}
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+        >
+          {recent.has(s.toLowerCase()) && <History className="size-3" />}
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function SessionSetup({ category, books, initialBookId, onBack }: { category: CategoryId; books: Book[]; initialBookId?: string | undefined; onBack: () => void }) {
   const c = getCategory(category);
-  const firstOpen = books.find((b) => b.status === "reading") ?? books.find((b) => b.status !== "completed");
+  const firstOpen = sortForPicker(books)[0];
   const [title, setTitle] = useState("");
   const [bookId, setBookId] = useState<string | null>(
     category === "lesen" ? (initialBookId && books.some((b) => b.id === initialBookId) ? initialBookId : firstOpen?.id ?? null) : null,
@@ -230,18 +293,7 @@ function SessionSetup({ category, books, initialBookId, onBack }: { category: Ca
             {c.titleLabel} <span className="text-muted-foreground">(optional)</span>
           </Label>
           <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={c.titlePlaceholder} />
-          <div className="flex flex-wrap gap-2 pt-1">
-            {c.suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setTitle(s)}
-                className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
+          <TopicSuggestions category={category} onPick={setTitle} />
         </div>
       )}
 
@@ -433,18 +485,41 @@ function FinishDialog({ open, onOpenChange, active, book, elapsed }: { open: boo
 
 /* ---------------- Manual entry ---------------- */
 
+const DURATION_PRESETS = [15, 30, 45, 60, 90, 120];
+
+function roundedStartTime(now: Date): string {
+  const d = new Date(now.getTime() - 60 * 60_000);
+  d.setMinutes(Math.floor(d.getMinutes() / 15) * 15, 0, 0);
+  return format(d, "HH:mm");
+}
+
 function ManualEntry({ books }: { books: Book[] }) {
+  const [category, setCategory] = useState<CategoryId | null>(null);
+  if (!category) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">Wofür möchtest du Zeit nachtragen?</p>
+        <CategoryPicker onPick={setCategory} />
+      </div>
+    );
+  }
+  return <ManualForm key={category} category={category} books={books} onBack={() => setCategory(null)} />;
+}
+
+function ManualForm({ category, books, onBack }: { category: CategoryId; books: Book[]; onBack: () => void }) {
   const navigate = useNavigate();
-  const [category, setCategory] = useState<CategoryId>("lernen");
+  const c = getCategory(category);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
-  const [when, setWhen] = useState(() => format(new Date(Date.now() - 3_600_000), "yyyy-MM-dd'T'HH:mm"));
-  const [hours, setHours] = useState("0");
-  const [minutes, setMinutes] = useState("30");
-  const [bookId, setBookId] = useState<string | null>(null);
+  const [day, setDay] = useState(() => startOfDay(new Date()));
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [time, setTime] = useState(() => roundedStartTime(new Date()));
+  const [durationMin, setDurationMin] = useState(30);
+  const [custom, setCustom] = useState(false);
+  const [bookId, setBookId] = useState<string | null>(category === "lesen" ? (sortForPicker(books)[0]?.id ?? null) : null);
   const book = bookId ? books.find((b) => b.id === bookId) : undefined;
-  const [startPage, setStartPage] = useState("");
-  const [endPage, setEndPage] = useState("");
+  const [startPage, setStartPage] = useState(book ? String(book.currentPage) : "");
+  const [endPage, setEndPage] = useState(book ? String(book.currentPage) : "");
 
   useEffect(() => {
     setStartPage(book ? String(book.currentPage) : "");
@@ -452,9 +527,16 @@ function ManualEntry({ books }: { books: Book[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId]);
 
-  const durationMs = (Number(hours || 0) * 60 + Number(minutes || 0)) * 60_000;
-  const c = getCategory(category);
+  const today = startOfDay(new Date());
+  const quickDays = [0, 1, 2].map((n) => addDays(today, -n));
+  const quickLabels = ["Heute", "Gestern", "Vorgestern"];
+  const isQuick = quickDays.some((d) => isSameDay(d, day));
+  const startedAt = combineDayAndTime(format(day, "yyyy-MM-dd"), time);
+  const durationMs = durationMin * 60_000;
+  const endsAt = startedAt + durationMs;
+  const inFuture = Number.isFinite(startedAt) && startedAt > Date.now();
   const pages = useMemo(() => (book && startPage !== "" && endPage !== "" ? computePagesRead(Number(startPage), Number(endPage)) : null), [book, startPage, endPage]);
+  const h = Math.floor(durationMin / 60), m = durationMin % 60;
 
   function save() {
     try {
@@ -462,7 +544,7 @@ function ManualEntry({ books }: { books: Book[] }) {
         category,
         title,
         note,
-        startedAt: new Date(when).getTime(),
+        startedAt,
         durationMs,
         bookId: category === "lesen" ? bookId : null,
         startPage: book ? Number(startPage) : null,
@@ -476,58 +558,168 @@ function ManualEntry({ books }: { books: Book[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      <CategoryPicker value={category} onPick={setCategory} />
-      <div className="card-surface space-y-5 p-5 md:p-7">
-        {category === "lesen" && <BookPicker books={books} value={bookId} onChange={setBookId} />}
-        {book ? (
-          <div className="grid grid-cols-3 items-end gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="m-sp">Startseite</Label>
-              <Input id="m-sp" type="number" min={0} value={startPage} onChange={(e) => setStartPage(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="m-ep">Endseite</Label>
-              <Input id="m-ep" type="number" min={0} max={book.totalPages} value={endPage} onChange={(e) => setEndPage(e.target.value)} />
-            </div>
-            <div className="rounded-xl bg-surface-2 px-3 py-2">
-              <p className="text-xs text-muted-foreground">Gelesen</p>
-              <p className="font-display font-semibold tabular">{pages ?? "–"} S.</p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            <Label htmlFor="m-title">{c.titleLabel}</Label>
-            <Input id="m-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={c.titlePlaceholder} />
-          </div>
-        )}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5 sm:col-span-1">
-            <Label htmlFor="m-when">Beginn</Label>
-            <Input id="m-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="m-h">Stunden</Label>
-            <Input id="m-h" type="number" min={0} value={hours} onChange={(e) => setHours(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="m-m">Minuten</Label>
-            <Input id="m-m" type="number" min={0} max={59} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="m-note">
-            Notiz <span className="text-muted-foreground">(optional)</span>
-          </Label>
-          <Textarea id="m-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-        </div>
-        <Button variant="hero" size="lg" className="w-full" onClick={save}>
-          <Check /> Session speichern
+    <div className="card-surface animate-fade-up space-y-6 p-5 md:p-7">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={onBack} aria-label="Kategorie ändern">
+          <ChevronLeft />
         </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          Vergessen, den Timer zu starten? Trag die Zeit hier nach. <Link to="/sessions" className="text-primary-glow hover:underline">Alle Sessions</Link>
-        </p>
+        <CategoryIcon id={category} size="lg" />
+        <div>
+          <p className="font-display text-xl font-semibold text-foreground">{c.label} nachtragen</p>
+          <p className="text-sm text-muted-foreground">{c.description}</p>
+        </div>
       </div>
+
+      {category === "lesen" && <BookPicker books={books} value={bookId} onChange={setBookId} />}
+      {book ? (
+        <div className="grid grid-cols-3 items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="m-sp">Startseite</Label>
+            <Input id="m-sp" type="number" inputMode="numeric" min={0} value={startPage} onChange={(e) => setStartPage(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="m-ep">Endseite</Label>
+            <Input id="m-ep" type="number" inputMode="numeric" min={0} max={book.totalPages} value={endPage} onChange={(e) => setEndPage(e.target.value)} />
+          </div>
+          <div className="rounded-xl bg-surface-2 px-3 py-2">
+            <p className="text-xs text-muted-foreground">Gelesen</p>
+            <p className="font-display font-semibold tabular">{pages ?? "–"} S.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="m-title">{c.titleLabel}</Label>
+          <Input id="m-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={c.titlePlaceholder} />
+          <TopicSuggestions category={category} onPick={setTitle} />
+        </div>
+      )}
+
+      {/* Wann */}
+      <div className="space-y-2">
+        <Label className="flex items-center gap-1.5"><CalendarDays className="size-4 text-muted-foreground" /> Tag</Label>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {quickDays.map((d, i) => (
+            <button
+              key={quickLabels[i]}
+              type="button"
+              onClick={() => setDay(d)}
+              aria-pressed={isSameDay(d, day)}
+              className={cn(
+                "rounded-2xl border px-3 py-2.5 text-left transition-colors",
+                isSameDay(d, day) ? "border-primary bg-accent" : "border-border bg-surface hover:bg-surface-2",
+              )}
+            >
+              <span className="block text-sm font-semibold text-foreground">{quickLabels[i]}</span>
+              <span className="block text-xs text-muted-foreground">{format(d, "EE, d. MMM", { locale: de })}</span>
+            </button>
+          ))}
+          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-pressed={!isQuick}
+                className={cn(
+                  "rounded-2xl border px-3 py-2.5 text-left transition-colors",
+                  !isQuick ? "border-primary bg-accent" : "border-border bg-surface hover:bg-surface-2",
+                )}
+              >
+                <span className="block text-sm font-semibold text-foreground">{isQuick ? "Anderer Tag" : format(day, "EE, d. MMM", { locale: de })}</span>
+                <span className="block text-xs text-muted-foreground">{isQuick ? "Im Kalender wählen" : "Ändern"}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto rounded-2xl border-border bg-popover p-0" align="end">
+              <Calendar
+                mode="single"
+                locale={de}
+                weekStartsOn={1}
+                selected={day}
+                defaultMonth={day}
+                disabled={{ after: today }}
+                onSelect={(d) => {
+                  if (d) setDay(startOfDay(d));
+                  setCalendarOpen(false);
+                }}
+                className="rounded-2xl bg-popover"
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,10rem)_1fr]">
+        <div className="space-y-2">
+          <Label htmlFor="m-time" className="flex items-center gap-1.5"><Clock className="size-4 text-muted-foreground" /> Beginn</Label>
+          <Input id="m-time" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} className="h-12 text-lg font-semibold tabular" />
+        </div>
+        <div className="space-y-2">
+          <Label>Dauer</Label>
+          <div className="flex flex-wrap gap-2">
+            {DURATION_PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => { setDurationMin(p); setCustom(false); }}
+                aria-pressed={!custom && durationMin === p}
+                className={cn(
+                  "h-12 min-w-16 rounded-2xl border px-3 text-sm font-semibold transition-colors",
+                  !custom && durationMin === p ? "border-primary bg-accent text-foreground" : "border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+                )}
+              >
+                {formatDuration(p * 60_000, { short: true })}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setCustom(true)}
+              aria-pressed={custom}
+              className={cn(
+                "h-12 rounded-2xl border px-3 text-sm font-semibold transition-colors",
+                custom ? "border-primary bg-accent text-foreground" : "border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+              )}
+            >
+              Eigene
+            </button>
+          </div>
+          {custom && (
+            <div className="flex items-end gap-2 pt-1">
+              <div className="space-y-1">
+                <Label htmlFor="m-h" className="text-xs text-muted-foreground">Stunden</Label>
+                <Input id="m-h" type="number" inputMode="numeric" min={0} max={23} value={h} onChange={(e) => setDurationMin(Math.max(0, Math.min(23, Number(e.target.value) || 0)) * 60 + m)} className="w-20" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="m-m" className="text-xs text-muted-foreground">Minuten</Label>
+                <Input id="m-m" type="number" inputMode="numeric" min={0} max={59} value={m} onChange={(e) => setDurationMin(h * 60 + Math.max(0, Math.min(59, Number(e.target.value) || 0)))} className="w-20" />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className={cn("rounded-2xl px-4 py-3 text-sm", inFuture ? "bg-destructive/10 text-destructive" : "bg-surface-2 text-foreground")}>
+        {inFuture ? (
+          "Der Beginn liegt in der Zukunft – wähle eine frühere Uhrzeit."
+        ) : Number.isFinite(startedAt) && durationMin > 0 ? (
+          <>
+            <span className="font-semibold">{format(day, "EEEE, d. MMMM", { locale: de })}</span> · {format(startedAt, "HH:mm")}–{format(endsAt, "HH:mm")} Uhr ·{" "}
+            <span className="font-semibold">{formatDuration(durationMs, { short: true })}</span>
+          </>
+        ) : (
+          "Bitte Uhrzeit und Dauer angeben."
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="m-note">
+          Notiz <span className="text-muted-foreground">(optional)</span>
+        </Label>
+        <Textarea id="m-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+      </div>
+      <Button variant="hero" size="lg" className="w-full" onClick={save} disabled={inFuture || !(durationMin > 0) || !Number.isFinite(startedAt)}>
+        <Check /> Session speichern
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        Vergessen, den Timer zu starten? Trag die Zeit hier nach. <Link to="/sessions" className="text-primary-glow hover:underline">Alle Sessions</Link>
+      </p>
     </div>
   );
 }

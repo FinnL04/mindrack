@@ -36,11 +36,9 @@ export function formatClock(ms: number): string {
   return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
 }
 
+/** Long totals (Jahr, Gesamt): same "2 Std 9 Min" style as everywhere else – never decimal hours. */
 export function formatHours(ms: number): string {
-  const totalMinutes = Math.floor(Math.max(0, ms) / MIN);
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  return m === 0 ? `${h} Std` : `${h} Std ${m.toString().padStart(2, "0")} Min`;
+  return formatDuration(ms, { short: true });
 }
 
 export function formatNumber(n: number): string {

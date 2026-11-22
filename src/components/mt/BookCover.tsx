@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Book } from "@/lib/mindtrack/types";
 
@@ -9,11 +10,23 @@ function hash(s: string): number {
   return Math.abs(h);
 }
 
-export function BookCover({ book, className }: { book: Pick<Book, "title" | "author" | "cover">; className?: string }) {
-  if (book.cover) {
+export function BookCover({ book, className, onLoadError }: { book: Pick<Book, "title" | "author" | "cover">; className?: string; onLoadError?: () => void }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [book.cover]);
+  if (book.cover && !failed) {
     return (
       <div className={cn("aspect-[2/3] overflow-hidden rounded-xl bg-surface-2", className)}>
-        <img src={book.cover} alt={`Cover von ${book.title}`} className="size-full object-cover" loading="lazy" />
+        <img
+          src={book.cover}
+          alt={`Cover von ${book.title}`}
+          className="size-full object-cover"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => {
+            setFailed(true);
+            onLoadError?.();
+          }}
+        />
       </div>
     );
   }

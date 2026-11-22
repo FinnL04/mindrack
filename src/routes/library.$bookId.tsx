@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookMarked, CheckCircle2, Pencil, Play, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, BookMarked, CheckCircle2, Pencil, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,7 +92,14 @@ function BookDetail() {
       <section className="hero-surface flex flex-col gap-6 p-6 sm:flex-row md:p-8">
         <BookCover book={book} className="mx-auto w-40 shrink-0 shadow-glow sm:mx-0 md:w-48" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <StatusBadge status={book.status} />
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={book.status} />
+            {book.wishlisted && book.currentPage === 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-primary-glow">
+                <BookMarked className="size-3" /> Auf der Merkliste
+              </span>
+            )}
+          </div>
           <h1 className="mt-3 font-display text-3xl font-semibold text-foreground md:text-4xl">{book.title}</h1>
           <p className="mt-1 text-muted-foreground">{book.author || "Unbekannter Autor"}</p>
 
@@ -132,6 +139,18 @@ function BookDetail() {
                 }}
               >
                 <CheckCircle2 /> Abgeschlossen
+              </Button>
+            )}
+            {book.currentPage === 0 && (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  const next = !book.wishlisted;
+                  actions.setBookWishlisted(book.id, next);
+                  toast.success(next ? "Auf die Merkliste gesetzt" : "Von der Merkliste entfernt");
+                }}
+              >
+                {book.wishlisted ? <BookmarkCheck className="text-primary-glow" /> : <Bookmark />} {book.wishlisted ? "Vorgemerkt" : "Vormerken"}
               </Button>
             )}
             <Button variant="soft" size="icon" onClick={() => setEditing(true)} aria-label="Bearbeiten">

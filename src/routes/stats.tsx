@@ -196,7 +196,7 @@ function YearStats({ offset }: { offset: number }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label="Investierte Zeit" value={`${formatHours(p.total)} Std`} hint={<Delta value={p.delta} suffix="Vorjahr" />} />
+        <Stat label="Investierte Zeit" value={formatHours(p.total)} hint={<Delta value={p.delta} suffix="Vorjahr" />} />
         <Stat label="Bücher gelesen" value={formatNumber(books.length)} />
         <Stat label="Gelesene Seiten" value={formatNumber(p.pages)} />
         <Stat label="Sessions" value={formatNumber(p.sessions.length)} />
@@ -247,7 +247,7 @@ function AllStats() {
     <div className="space-y-6">
       <section className="hero-surface p-6 md:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-glow">Gesamt investierte Zeit</p>
-        <p className="mt-3 font-display text-5xl font-semibold tabular md:text-6xl">{formatHours(s.total)} Stunden</p>
+        <p className="mt-3 font-display text-5xl font-semibold tabular md:text-6xl">{formatHours(s.total)}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           {s.first ? `Seit ${format(new Date(s.first), "d. MMMM yyyy", { locale: de })} · an ${s.activeDays} Tagen aktiv` : "Noch keine Sessions erfasst"}
         </p>

@@ -38,6 +38,8 @@ export interface BookInput {
   cover: string;
   totalPages: number;
   currentPage: number;
+  /** "Will ich noch lesen" – Merkliste. */
+  wishlisted?: boolean;
 }
 
 export function addBook(data: AppData, input: BookInput, now: number): { data: AppData; id: string } {
@@ -54,6 +56,7 @@ export function addBook(data: AppData, input: BookInput, now: number): { data: A
       totalPages: Math.floor(input.totalPages),
       currentPage: 0,
       status: "not_started",
+      wishlisted: input.wishlisted === true,
       createdAt: now,
       completedAt: null,
     },
@@ -73,12 +76,21 @@ export function updateBook(data: AppData, id: string, patch: Partial<BookInput>,
     title: patch.title != null ? patch.title.trim() || book.title : book.title,
     author: patch.author != null ? patch.author.trim() : book.author,
     cover: patch.cover ?? book.cover,
+    wishlisted: patch.wishlisted ?? book.wishlisted ?? false,
     totalPages,
   };
   const updated = applyReadingPosition(merged, patch.currentPage ?? book.currentPage, now);
   // Keep the denormalized title on sessions in sync.
   const sessions = data.sessions.map((s) => (s.bookId === id ? { ...s, bookTitle: updated.title } : s));
   return { ...replaceBook(data, updated), sessions };
+}
+
+/** Put a book on / take it off the "Will ich lesen" list. Books already in progress can't be wishlisted. */
+export function setBookWishlisted(data: AppData, id: string, wishlisted: boolean): AppData {
+  const book = data.books.find((b) => b.id === id);
+  if (!book) throw new MindTrackError("Buch nicht gefunden.");
+  if (wishlisted && book.currentPage > 0) throw new MindTrackError("Dieses Buch liest du bereits.");
+  return replaceBook(data, { ...book, wishlisted });
 }
 
 export function markBookCompleted(data: AppData, id: string, now: number): AppData {
@@ -119,8 +131,11 @@ export function startSession(data: AppData, input: StartInput, now: number): App
     if (sp < 0 || sp > book.totalPages) throw new MindTrackError(`Startseite muss zwischen 0 und ${book.totalPages} liegen.`);
     startPage = Math.floor(sp);
   }
+  // Starting to read a wishlisted book takes it off the wishlist.
+  const books = bookId ? data.books.map((b) => (b.id === bookId && b.wishlisted ? { ...b, wishlisted: false } : b)) : data.books;
   return {
     ...data,
+    books,
     active: {
       category: input.category,
       title: input.title.trim(),

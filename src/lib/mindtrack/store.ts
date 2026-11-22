@@ -55,6 +55,7 @@ export const actions = {
     return r.id;
   },
   updateBook: (id: string, patch: Partial<M.BookInput>) => commit(M.updateBook(current(), id, patch, now())),
+  setBookWishlisted: (id: string, wishlisted: boolean) => commit(M.setBookWishlisted(current(), id, wishlisted)),
   markBookCompleted: (id: string) => commit(M.markBookCompleted(current(), id, now())),
   deleteBook: (id: string) => commit(M.deleteBook(current(), id)),
   startSession: (input: M.StartInput) => commit(M.startSession(current(), input, now())),
