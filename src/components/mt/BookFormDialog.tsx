@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { actions } from "@/lib/mindtrack/store";
 import { fileToDataUrl } from "@/lib/mindtrack/image";
-import { coverOptions, normalizeCoverUrl, searchBooks, type BookSuggestion } from "@/lib/mindtrack/bookSearch";
+import { coverOptions, normalizeCoverUrl, pagesFor, searchBooks, type BookSuggestion } from "@/lib/mindtrack/bookSearch";
 import type { Book } from "@/lib/mindtrack/types";
 import { BookCover } from "./BookCover";
 
@@ -94,7 +94,8 @@ export function BookFormDialog({
     picked.current = true;
     setTitle(item.title);
     setAuthor(item.author);
-    if (item.pages > 0) setTotalPages(String(item.pages));
+    const pages = pagesFor(suggestions, item);
+    if (pages > 0) setTotalPages(String(pages));
     if (item.cover) {
       setCover(item.cover);
       setCoverLink(item.cover);
@@ -171,9 +172,9 @@ export function BookFormDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto rounded-3xl border-border bg-popover sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display text-xl">{book ? "Buch bearbeiten" : wishlisted ? "Buch vormerken" : "Neues Buch"}</DialogTitle>
-          <DialogDescription>Tippe den Titel – Vorschläge mit Autor und Cover kommen automatisch.</DialogDescription>
+          <DialogDescription>Tippe Titel, Autor oder ISBN – Vorschläge aus Google Books, Open Library und Apple Books kommen automatisch.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="min-w-0 space-y-4">
           {canWishlist && (
             <div role="radiogroup" aria-label="Wofür ist das Buch?" className="grid grid-cols-2 gap-2">
               {[
@@ -242,7 +243,7 @@ export function BookFormDialog({
                       setTitle(e.target.value);
                     }}
                     onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                    placeholder="z. B. Atomic Habits"
+                    placeholder="Titel, Autor oder ISBN"
                     required
                     className="pr-9"
                   />
@@ -267,7 +268,7 @@ export function BookFormDialog({
                 </button>
               </div>
               <div className="max-h-64 overflow-y-auto">
-                {suggestions.slice(0, 8).map((item, index) => (
+                {suggestions.slice(0, 15).map((item, index) => (
                   <button key={`${item.title}-${item.cover}-${index}`} type="button" onClick={() => chooseSuggestion(item)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-surface-2">
                     <span className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2">
                       {item.cover ? <img src={item.cover} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : <BookOpen className="size-4 text-muted-foreground" />}

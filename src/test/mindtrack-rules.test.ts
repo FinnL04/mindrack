@@ -3,7 +3,7 @@ import { formatHours, formatProfileTime } from "@/lib/mindtrack/format";
 import { combineDayAndTime, topicSuggestions } from "@/lib/mindtrack/logic";
 import { addBook, addManualSession, setBookWishlisted } from "@/lib/mindtrack/mutations";
 import { defaultData } from "@/lib/mindtrack/repository";
-import { normalizeCoverUrl } from "@/lib/mindtrack/bookSearch";
+import { asIsbn, interleave, normalizeCoverUrl, pagesFor, rankSuggestions, type BookSuggestion } from "@/lib/mindtrack/bookSearch";
 
 const MIN = 60_000;
 
@@ -68,5 +68,29 @@ describe("Cover per Link", () => {
     expect(normalizeCoverUrl("www.example.de/bild.jpg")).toBe("https://www.example.de/bild.jpg");
     expect(normalizeCoverUrl("http://example.de/a.png")).toBe("https://example.de/a.png");
     expect(normalizeCoverUrl("kein link")).toBe("");
+  });
+});
+
+describe("Buchsuche", () => {
+  const s = (title: string, cover = "", pages = 0, source: BookSuggestion["source"] = "google"): BookSuggestion => ({ title, author: "A", cover, pages, source });
+
+  it("erkennt ISBN-10 und ISBN-13 mit Bindestrichen", () => {
+    expect(asIsbn("978-3-16-148410-0")).toBe("9783161484100");
+    expect(asIsbn("3-499-25528-X")).toBe("349925528X");
+    expect(asIsbn("Atomic Habits")).toBe("");
+  });
+
+  it("mischt die Quellen abwechselnd", () => {
+    expect(interleave([[1, 2, 3], [10], [20, 21]])).toEqual([1, 10, 20, 2, 21, 3]);
+  });
+
+  it("zeigt Titeltreffer mit Cover vor reinen Autortreffern", () => {
+    const ranked = rankSuggestions([s("Etwas anderes", "c1"), s("Die Verwandlung"), s("Die Verwandlung", "c2")], "die verwandlung");
+    expect(ranked.map((x) => x.cover)).toEqual(["c2", "", "c1"]);
+  });
+
+  it("übernimmt die Seitenzahl einer anderen Ausgabe, wenn die gewählte keine hat", () => {
+    const items = [s("Die Verwandlung", "a", 0, "apple"), s("Die Verwandlung", "", 96)];
+    expect(pagesFor(items, items[0]!)).toBe(96);
   });
 });

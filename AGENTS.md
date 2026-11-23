@@ -29,3 +29,4 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 - Light/dark theme tokens: light lives on `:root`, dark on `:root.dark` in src/styles.css — equal-specificity `.dark` would be overridden by the later `:root` block.
+- Book lookup runs in the browser against keyless, CORS-enabled catalogues (Google Books, Open Library, Apple Books) in parallel, each allowed to fail; why: no backend or API keys needed for the local-first prototype.

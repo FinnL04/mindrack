@@ -12,3 +12,4 @@
 - [x] Lesen: max. 4 Bücher, "Alle anzeigen"
 - [x] Themen-Vorschläge an letzte Sessions anpassen
 - [x] Tests schreiben/ausführen, Fehler beheben
+- [x] Größere Buchdatenbank: Apple Books ergänzt, Suche nach Autor/ISBN
