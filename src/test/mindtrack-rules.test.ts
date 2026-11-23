@@ -3,7 +3,7 @@ import { formatHours, formatProfileTime } from "@/lib/mindtrack/format";
 import { combineDayAndTime, topicSuggestions } from "@/lib/mindtrack/logic";
 import { addBook, addManualSession, setBookWishlisted } from "@/lib/mindtrack/mutations";
 import { defaultData } from "@/lib/mindtrack/repository";
-import { asIsbn, interleave, normalizeCoverUrl, pagesFor, rankSuggestions, type BookSuggestion } from "@/lib/mindtrack/bookSearch";
+import { asIsbn, interleave, normalizeCoverUrl, openLibrarySuggestion, pagesFor, rankSuggestions, type BookSuggestion } from "@/lib/mindtrack/bookSearch";
 
 const MIN = 60_000;
 
@@ -92,5 +92,36 @@ describe("Buchsuche", () => {
   it("übernimmt die Seitenzahl einer anderen Ausgabe, wenn die gewählte keine hat", () => {
     const items = [s("Die Verwandlung", "a", 0, "apple"), s("Die Verwandlung", "", 96)];
     expect(pagesFor(items, items[0]!)).toBe(96);
+  });
+});
+
+describe("Buchsuche in der Sprache der App", () => {
+  it("nimmt bei Open Library die deutsche Ausgabe statt des englischen Originals", () => {
+    const s = openLibrarySuggestion(
+      { title: "Atomic Habits", author_name: ["James Clear"], cover_i: 1, editions: { docs: [{ title: "Die 1%-Methode", cover_i: 2, language: ["ger"], number_of_pages: 368 }] } },
+      "ger",
+    );
+    expect(s.title).toBe("Die 1%-Methode");
+    expect(s.cover).toBe("https://covers.openlibrary.org/b/id/2-M.jpg");
+    expect(s.pages).toBe(368);
+    expect(s.lang).toBe("de");
+  });
+
+  it("behält das Werk, wenn keine Ausgabe in der App-Sprache gefunden wurde", () => {
+    const s = openLibrarySuggestion({ title: "Atomic Habits", cover_i: 1, editions: { docs: [{ title: "Atomic Habits", cover_i: 3, language: ["eng"] }] } }, "ger");
+    expect(s.title).toBe("Atomic Habits");
+    expect(s.cover).toBe("https://covers.openlibrary.org/b/id/1-M.jpg");
+  });
+
+  it("zeigt deutsche Ausgaben vor englischen, auch wenn nur der Originaltitel getippt wurde", () => {
+    const base = { author: "James Clear", cover: "c", pages: 0, source: "google" as const };
+    const ranked = rankSuggestions([{ ...base, title: "Atomic Habits", lang: "en" }, { ...base, title: "Die 1%-Methode", altTitle: "Atomic Habits", lang: "de" }], "atomic habits", "de");
+    expect(ranked[0]?.title).toBe("Die 1%-Methode");
+  });
+
+  it("bevorzugt bei einer ISBN die deutsche Ausgabe", () => {
+    const base = { author: "A", cover: "c", pages: 0, source: "google" as const };
+    const ranked = rankSuggestions([{ ...base, title: "Atomic Habits", lang: "en" }, { ...base, title: "Die 1%-Methode", lang: "de" }], "978-3-442-17858-2", "de");
+    expect(ranked[0]?.title).toBe("Die 1%-Methode");
   });
 });

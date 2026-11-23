@@ -1,9 +1,31 @@
 /** Book lookup on the web (Google Books + Open Library + Apple Books), used for title suggestions, author and covers. */
-export type BookSuggestion = { title: string; author: string; cover: string; pages: number; source: "google" | "openlibrary" | "apple" };
+export type BookSuggestion = {
+  title: string;
+  author: string;
+  cover: string;
+  pages: number;
+  source: "google" | "openlibrary" | "apple";
+  /** ISO 639-1 language of this edition, when the source knows it. */
+  lang?: string;
+  /** Original/work title, e.g. "Atomic Habits" for the German edition "Die 1%-Methode" – used for matching only. */
+  altTitle?: string;
+};
 
-type GoogleItem = { volumeInfo?: { title?: string; subtitle?: string; authors?: string[]; pageCount?: number; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } };
+type GoogleItem = { volumeInfo?: { title?: string; subtitle?: string; authors?: string[]; pageCount?: number; language?: string; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } };
 type AppleItem = { trackName?: string; artistName?: string; artworkUrl100?: string };
-type OpenLibraryDoc = { title?: string; author_name?: string[]; cover_i?: number; number_of_pages_median?: number };
+type OpenLibraryEdition = { title?: string; cover_i?: number; language?: string[]; number_of_pages?: number };
+type OpenLibraryDoc = { title?: string; author_name?: string[]; cover_i?: number; number_of_pages_median?: number; editions?: { docs?: OpenLibraryEdition[] } };
+type OpenLibraryIsbnData = { title?: string; authors?: { name?: string }[]; number_of_pages?: number; cover?: { medium?: string; large?: string; small?: string } };
+
+/** Open Library uses MARC codes ("ger"), the rest ISO 639-1 ("de"). */
+const MARC_LANG: Record<string, string> = { de: "ger", en: "eng", fr: "fre", es: "spa", it: "ita", nl: "dut", pl: "pol", pt: "por", tr: "tur", ru: "rus" };
+const ISO_FROM_MARC = Object.fromEntries(Object.entries(MARC_LANG).map(([iso, marc]) => [marc, iso]));
+
+/** Language the app is shown in (the <html lang> attribute), e.g. "de". Book suggestions prefer editions in it. */
+export function appLanguage(): string {
+  const lang = typeof document !== "undefined" ? document.documentElement.lang : "";
+  return (lang || "de").slice(0, 2).toLowerCase();
+}
 
 /** Accepts what people paste ("www.x.de/bild.jpg", "http://…") and returns an https URL, or "" if it isn't a link. */
 export function normalizeCoverUrl(raw: string): string {
@@ -32,11 +54,11 @@ export function asIsbn(query: string): string {
   return /^(\d{9}[\dX]|\d{13})$/.test(digits) ? digits : "";
 }
 
-async function searchGoogle(query: string, signal: AbortSignal): Promise<BookSuggestion[]> {
+async function searchGoogle(query: string, lang: string, signal: AbortSignal): Promise<BookSuggestion[]> {
   const isbn = asIsbn(query);
   // Free-text query matches title and author, not just the exact title.
   const q = isbn ? `isbn:${isbn}` : query;
-  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`, { signal });
+  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books&hl=${lang}`, { signal });
   if (!res.ok) throw new Error(`google ${res.status}`);
   const json = (await res.json()) as { items?: GoogleItem[] };
   return (json.items ?? []).map((item) => ({
@@ -45,22 +67,54 @@ async function searchGoogle(query: string, signal: AbortSignal): Promise<BookSug
     cover: googleCover(item),
     pages: item.volumeInfo?.pageCount ?? 0,
     source: "google" as const,
+    lang: item.volumeInfo?.language?.slice(0, 2).toLowerCase() ?? "",
   }));
 }
 
-async function searchOpenLibrary(query: string, signal: AbortSignal): Promise<BookSuggestion[]> {
+async function searchOpenLibrary(query: string, lang: string, signal: AbortSignal): Promise<BookSuggestion[]> {
   const isbn = asIsbn(query);
-  const param = isbn ? `isbn=${isbn}` : `q=${encodeURIComponent(query)}`;
-  const res = await fetch(`https://openlibrary.org/search.json?${param}&limit=20&fields=title,author_name,cover_i,number_of_pages_median`, { signal });
+  if (isbn) return openLibraryByIsbn(isbn, signal);
+  // `lang` makes Open Library pick the edition in the app language (e.g. the German title and cover).
+  const marc = MARC_LANG[lang] ?? lang;
+  const fields = "title,author_name,cover_i,number_of_pages_median,editions,editions.title,editions.cover_i,editions.language,editions.number_of_pages";
+  const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=20&lang=${marc}&fields=${fields}`, { signal });
   if (!res.ok) throw new Error(`openlibrary ${res.status}`);
   const json = (await res.json()) as { docs?: OpenLibraryDoc[] };
-  return (json.docs ?? []).map((d) => ({
-    title: d.title ?? "",
+  return (json.docs ?? []).map((d) => openLibrarySuggestion(d, marc));
+}
+
+/** Prefer the matched edition when it is in the wanted language; otherwise keep the work's own data. */
+export function openLibrarySuggestion(d: OpenLibraryDoc, marc: string): BookSuggestion {
+  const ed = d.editions?.docs?.[0];
+  const useEdition = !!ed?.title && !!ed.language?.includes(marc);
+  const coverId = (useEdition && ed?.cover_i) || d.cover_i;
+  return {
+    title: (useEdition ? ed?.title : d.title) ?? "",
+    ...(useEdition && d.title && d.title !== ed?.title ? { altTitle: d.title } : {}),
     author: d.author_name?.slice(0, 2).join(", ") ?? "",
-    cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "",
-    pages: d.number_of_pages_median ?? 0,
-    source: "openlibrary" as const,
-  }));
+    cover: coverId ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg` : "",
+    pages: (useEdition && ed?.number_of_pages) || d.number_of_pages_median || 0,
+    source: "openlibrary",
+    lang: useEdition ? (ISO_FROM_MARC[marc] ?? "") : "",
+  };
+}
+
+/** An ISBN belongs to one edition – look that exact edition up instead of the (often English) work. */
+async function openLibraryByIsbn(isbn: string, signal: AbortSignal): Promise<BookSuggestion[]> {
+  const res = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, { signal });
+  if (!res.ok) throw new Error(`openlibrary ${res.status}`);
+  const json = (await res.json()) as Record<string, OpenLibraryIsbnData>;
+  const d = json[`ISBN:${isbn}`];
+  if (!d?.title) return [];
+  return [
+    {
+      title: d.title,
+      author: (d.authors ?? []).map((a) => a.name ?? "").filter(Boolean).slice(0, 2).join(", "),
+      cover: (d.cover?.medium ?? d.cover?.large ?? d.cover?.small ?? "").replace(/^http:/, "https:"),
+      pages: d.number_of_pages ?? 0,
+      source: "openlibrary",
+    },
+  ];
 }
 
 /** Apple Books catalogue (German store): very large, many German titles, sharp covers. No page counts. */
@@ -82,11 +136,12 @@ async function searchApple(query: string, signal: AbortSignal): Promise<BookSugg
 export async function searchBooks(query: string, signal: AbortSignal): Promise<BookSuggestion[]> {
   const q = query.trim();
   if (q.length < 3) return [];
-  const results = await Promise.allSettled([searchGoogle(q, signal), searchOpenLibrary(q, signal), searchApple(q, signal)]);
+  const lang = appLanguage();
+  const results = await Promise.allSettled([searchGoogle(q, lang, signal), searchOpenLibrary(q, lang, signal), searchApple(q, signal)]);
   if (signal.aborted) return [];
   if (results.every((r) => r.status === "rejected")) throw new Error("Die Buchsuche ist gerade nicht erreichbar.");
   const lists = results.map((r) => (r.status === "fulfilled" ? r.value : []));
-  return rankSuggestions(mergeSuggestions(interleave(lists)), q);
+  return rankSuggestions(mergeSuggestions(interleave(lists)), q, lang);
 }
 
 /** Round-robin across sources so one database doesn't push out the others. */
@@ -110,13 +165,16 @@ export function mergeSuggestions(items: BookSuggestion[]): BookSuggestion[] {
   return out;
 }
 
-/** Title matches beat author-only matches; within a group, books with covers come first. Order is otherwise kept. */
-export function rankSuggestions(items: BookSuggestion[], query: string): BookSuggestion[] {
+/** For ISBN searches the exact edition wins; otherwise title matches beat author-only matches.
+ *  Within a group, editions in the app language come first, then books with covers. Order is otherwise kept. */
+export function rankSuggestions(items: BookSuggestion[], query: string, lang = ""): BookSuggestion[] {
   const q = query.trim().toLowerCase();
+  const isbn = !!asIsbn(query);
+  const match = (t: string) => (t === q ? 3 : t.startsWith(q) ? 2 : t.includes(q) ? 1 : 0);
   const score = (s: BookSuggestion) => {
-    const t = s.title.toLowerCase();
-    const titleScore = t === q ? 3 : t.startsWith(q) ? 2 : t.includes(q) ? 1 : 0;
-    return titleScore * 2 + (s.cover ? 1 : 0);
+    const titleScore = isbn ? 0 : Math.max(match(s.title.toLowerCase()), match((s.altTitle ?? "").toLowerCase()));
+    const langScore = lang && s.lang === lang ? 1 : 0;
+    return titleScore * 4 + langScore * 2 + (s.cover ? 1 : 0);
   };
   return items
     .map((s, i) => ({ s, i, sc: score(s) }))
