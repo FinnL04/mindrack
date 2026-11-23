@@ -1,14 +1,14 @@
 # MindTrack – Checkliste (Feedback-Dokument)
 
-- [ ] Profil: Zeit unter Name (Minuten < 60, sonst abgerundete Stunden) prüfen + Test
-- [ ] Cover per Link reparieren
-- [ ] Buchvorschläge aus dem Web beim Tippen (mehrere Cover), Autor automatisch, änderbar
-- [ ] Nachtragen: Tag & Uhrzeit übersichtlich auswählen
-- [ ] Statistiken Jahr/Gesamt einheitlich "2 Std 09 Min"
-- [ ] Merkliste für Bücher + schöner "Buch vormerken"-Button
-- [ ] Nachtragen: keine automatische Kategorie "Lernen"
-- [ ] Hell/Dunkel-Modus mit passenden Farben
-- [ ] Mobile Leiste unten größer
-- [ ] Lesen: max. 4 Bücher, "Alle anzeigen"
-- [ ] Themen-Vorschläge an letzte Sessions anpassen
-- [ ] Tests schreiben/ausführen, Fehler beheben
+- [x] Profil: Zeit unter Name (Minuten < 60, sonst abgerundete Stunden) prüfen + Test
+- [x] Cover per Link reparieren
+- [x] Buchvorschläge aus dem Web beim Tippen (mehrere Cover), Autor automatisch, änderbar
+- [x] Nachtragen: Tag & Uhrzeit übersichtlich auswählen
+- [x] Statistiken Jahr/Gesamt einheitlich "2 Std 09 Min"
+- [x] Merkliste für Bücher + schöner "Buch vormerken"-Button
+- [x] Nachtragen: keine automatische Kategorie "Lernen"
+- [x] Hell/Dunkel-Modus mit passenden Farben
+- [x] Mobile Leiste unten größer
+- [x] Lesen: max. 4 Bücher, "Alle anzeigen"
+- [x] Themen-Vorschläge an letzte Sessions anpassen
+- [x] Tests schreiben/ausführen, Fehler beheben
