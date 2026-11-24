@@ -13,7 +13,7 @@ import { SessionRow } from "@/components/mt/SessionRow";
 import { SessionDetailDialog } from "@/components/mt/SessionDetailDialog";
 import type { CategoryId, Session } from "@/lib/mindtrack/types";
 
-export const Route = createFileRoute("/sessions")({
+export const Route = createFileRoute("/_authenticated/sessions")({
   head: () => ({
     meta: [
       { title: "Alle Sessions – MindTrack" },

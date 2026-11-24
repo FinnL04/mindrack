@@ -29,7 +29,7 @@ import { Card, Delta, PageHeader, SectionTitle, Stat } from "@/components/mt/pri
 import { CategoryBreakdown } from "@/components/mt/CategoryBreakdown";
 import { CategoryDonut, CategoryLegend, StackedBars } from "@/components/mt/Charts";
 
-export const Route = createFileRoute("/stats")({
+export const Route = createFileRoute("/_authenticated/stats")({
   head: () => ({
     meta: [
       { title: "Statistiken – MindTrack" },

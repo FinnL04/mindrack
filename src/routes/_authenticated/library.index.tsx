@@ -12,7 +12,7 @@ import { BookFormDialog } from "@/components/mt/BookFormDialog";
 import { StatusBadge } from "@/components/mt/StatusBadge";
 import type { Book, BookStatus } from "@/lib/mindtrack/types";
 
-export const Route = createFileRoute("/library/")({
+export const Route = createFileRoute("/_authenticated/library/")({
   head: () => ({
     meta: [
       { title: "Bibliothek – MindTrack" },

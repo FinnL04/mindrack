@@ -14,4 +14,4 @@
 - [x] Tests schreiben/ausführen, Fehler beheben
 - [x] Größere Buchdatenbank: Apple Books ergänzt, Suche nach Autor/ISBN
 - [x] Buchsuche: Ausgabe in App-Sprache, ISBN exakt
-- [ ] Login/Registrierung (E-Mail+Passwort) mit Supabase, App nur für Eingeloggte
+- [x] Login/Registrierung (E-Mail+Passwort) mit Supabase, App nur für Eingeloggte

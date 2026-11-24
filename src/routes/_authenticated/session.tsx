@@ -35,7 +35,7 @@ import type { ActiveSession, Book, CategoryId } from "@/lib/mindtrack/types";
 
 const CATEGORY_IDS: CategoryId[] = ["lesen", "lernen", "skills", "hoeren", "praxis"];
 
-export const Route = createFileRoute("/session")({
+export const Route = createFileRoute("/_authenticated/session")({
   validateSearch: (search: Record<string, unknown>): { category?: CategoryId; bookId?: string } => {
     const out: { category?: CategoryId; bookId?: string } = {};
     if (typeof search["category"] === "string" && CATEGORY_IDS.includes(search["category"] as CategoryId)) out.category = search["category"] as CategoryId;

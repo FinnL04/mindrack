@@ -29,7 +29,7 @@ import { SessionDetailDialog } from "@/components/mt/SessionDetailDialog";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 
-export const Route = createFileRoute("/library/$bookId")({
+export const Route = createFileRoute("/_authenticated/library/$bookId")({
   head: () => ({
     meta: [
       { title: "Buchdetails – MindTrack" },

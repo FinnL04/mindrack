@@ -13,7 +13,7 @@ import { SessionRow } from "@/components/mt/SessionRow";
 import { SessionDetailDialog } from "@/components/mt/SessionDetailDialog";
 import { BookCover } from "@/components/mt/BookCover";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "Dashboard – MindTrack" },
