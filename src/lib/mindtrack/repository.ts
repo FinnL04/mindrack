@@ -17,6 +17,8 @@ export function defaultData(now = Date.now()): AppData {
     profile: { name: "", avatar: "", weeklyGoalMinutes: 300, createdAt: now },
     books: [],
     sessions: [],
+    customCategories: [],
+    goals: [],
     active: null,
   };
 }
@@ -31,6 +33,8 @@ export function normalizeData(raw: unknown): AppData {
     profile: { ...base.profile, ...(r.profile ?? {}) },
     books: Array.isArray(r.books) ? r.books : [],
     sessions: Array.isArray(r.sessions) ? r.sessions : [],
+    customCategories: Array.isArray(r.customCategories) ? r.customCategories : [],
+    goals: Array.isArray(r.goals) ? r.goals : [],
     active: r.active ?? null,
   };
 }

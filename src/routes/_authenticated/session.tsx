@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { actions, useAppData } from "@/lib/mindtrack/store";
-import { CATEGORIES, getCategory } from "@/lib/mindtrack/categories";
+import { getCategory, selectableCategories } from "@/lib/mindtrack/categories";
 import { combineDayAndTime, computePagesRead, elapsedMs, topicSuggestions, validatePages } from "@/lib/mindtrack/logic";
 import { formatClock, formatDuration } from "@/lib/mindtrack/format";
 import { useNow } from "@/hooks/use-now";
@@ -33,12 +33,11 @@ import { BookCover } from "@/components/mt/BookCover";
 import { BookFormDialog } from "@/components/mt/BookFormDialog";
 import type { ActiveSession, Book, CategoryId } from "@/lib/mindtrack/types";
 
-const CATEGORY_IDS: CategoryId[] = ["lesen", "lernen", "skills", "hoeren", "praxis"];
 
 export const Route = createFileRoute("/_authenticated/session")({
   validateSearch: (search: Record<string, unknown>): { category?: CategoryId; bookId?: string } => {
     const out: { category?: CategoryId; bookId?: string } = {};
-    if (typeof search["category"] === "string" && CATEGORY_IDS.includes(search["category"] as CategoryId)) out.category = search["category"] as CategoryId;
+    if (typeof search["category"] === "string" && search["category"].length > 0) out.category = search["category"] as CategoryId;
     if (typeof search["bookId"] === "string") out.bookId = search["bookId"];
     return out;
   },
@@ -97,7 +96,7 @@ function StartSession({ books }: { books: Book[] }) {
 function CategoryPicker({ onPick, value }: { onPick: (c: CategoryId) => void; value?: CategoryId }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {CATEGORIES.map((c, i) => (
+      {selectableCategories().map((c, i) => (
         <button
           key={c.id}
           type="button"

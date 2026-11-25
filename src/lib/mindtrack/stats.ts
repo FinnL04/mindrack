@@ -56,12 +56,12 @@ export function totalPages(sessions: Session[]): number {
 }
 
 export function emptyByCategory(): Record<CategoryId, number> {
-  return { lesen: 0, lernen: 0, skills: 0, hoeren: 0, praxis: 0 };
+  return Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
 }
 
 export function byCategory(sessions: Session[]): Record<CategoryId, number> {
   const out = emptyByCategory();
-  for (const s of sessions) out[s.category] += s.durationMs;
+  for (const s of sessions) out[s.category] = (out[s.category] ?? 0) + s.durationMs;
   return out;
 }
 
@@ -70,9 +70,10 @@ export function topCategory(sessions: Session[]): CategoryId | null {
   let best: CategoryId | null = null;
   let bestMs = 0;
   for (const c of CATEGORIES) {
-    if (by[c.id] > bestMs) {
+    const v = by[c.id] ?? 0;
+    if (v > bestMs) {
       best = c.id;
-      bestMs = by[c.id];
+      bestMs = v;
     }
   }
   return best;

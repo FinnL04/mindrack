@@ -1,10 +1,15 @@
-import { BookOpen, GraduationCap, Code2, Headphones, Hammer, type LucideIcon } from "lucide-react";
-import type { CategoryId } from "./types";
+import { BookOpen, GraduationCap, Code2, Headphones, Hammer, Tag, type LucideIcon } from "lucide-react";
+import type { CategoryId, CustomCategory } from "./types";
 
 export interface CategoryDef {
   id: CategoryId;
   label: string;
   icon: LucideIcon;
+  /** Custom categories show an emoji instead of an icon. */
+  emoji?: string;
+  custom?: boolean;
+  /** Deleted custom category: kept for history and stats, not selectable for new activities. */
+  archived?: boolean;
   /** CSS variable holding the category color. */
   colorVar: string;
   description: string;
@@ -13,7 +18,7 @@ export interface CategoryDef {
   suggestions: string[];
 }
 
-export const CATEGORIES: CategoryDef[] = [
+export const BUILTIN_CATEGORIES: CategoryDef[] = [
   {
     id: "lesen",
     label: "Lesen",
@@ -66,10 +71,66 @@ export const CATEGORIES: CategoryDef[] = [
   },
 ];
 
-export const CATEGORY_MAP: Record<CategoryId, CategoryDef> = Object.fromEntries(
-  CATEGORIES.map((c) => [c.id, c]),
-) as Record<CategoryId, CategoryDef>;
+export const BUILTIN_IDS = BUILTIN_CATEGORIES.map((c) => c.id);
+export const isBuiltinCategory = (id: string) => BUILTIN_IDS.includes(id);
+
+/** Predefined colours for custom categories (existing MindTrack tokens only). */
+export const CATEGORY_COLORS = [
+  "var(--primary)",
+  "var(--cat-lesen)",
+  "var(--cat-lernen)",
+  "var(--cat-skills)",
+  "var(--cat-hoeren)",
+  "var(--cat-praxis)",
+  "var(--primary-glow)",
+  "var(--success)",
+];
+
+export function customToDef(c: CustomCategory): CategoryDef {
+  return {
+    id: c.id,
+    label: c.name,
+    icon: Tag,
+    emoji: c.emoji,
+    custom: true,
+    archived: c.archived,
+    colorVar: c.color || "var(--primary)",
+    description: c.description || "Eigene Kategorie",
+    titleLabel: "Woran arbeitest du?",
+    titlePlaceholder: `z. B. ${c.name}`,
+    suggestions: [],
+  };
+}
+
+/**
+ * All categories known to the app: built-ins first, then the user's own (including archived ones,
+ * so history stays visible). Kept as one live array that the store refreshes whenever data changes.
+ */
+export const CATEGORIES: CategoryDef[] = [...BUILTIN_CATEGORIES];
+let MAP = new Map<string, CategoryDef>(CATEGORIES.map((c) => [c.id, c]));
+
+export function setCustomCategories(list: CustomCategory[]) {
+  CATEGORIES.splice(0, CATEGORIES.length, ...BUILTIN_CATEGORIES, ...list.map(customToDef));
+  MAP = new Map(CATEGORIES.map((c) => [c.id, c]));
+}
+
+/** Categories that can be chosen for new sessions and goals. */
+export function selectableCategories(): CategoryDef[] {
+  return CATEGORIES.filter((c) => !c.archived);
+}
+
+const UNKNOWN = (id: string): CategoryDef => ({
+  id,
+  label: "Gelöschte Kategorie",
+  icon: Tag,
+  colorVar: "var(--muted-foreground)",
+  description: "",
+  titleLabel: "Thema",
+  titlePlaceholder: "",
+  suggestions: [],
+  archived: true,
+});
 
 export function getCategory(id: CategoryId): CategoryDef {
-  return CATEGORY_MAP[id];
+  return MAP.get(id) ?? UNKNOWN(id);
 }

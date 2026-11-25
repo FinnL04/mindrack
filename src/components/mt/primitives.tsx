@@ -17,7 +17,7 @@ export function CategoryIcon({ id, size = "md", className }: { id: CategoryId; s
       className={cn("inline-flex shrink-0 items-center justify-center", box, className)}
       style={{ color: c.colorVar, backgroundColor: tint(c.colorVar, 14) }}
     >
-      <Icon className={icon} strokeWidth={2.2} />
+      {c.emoji ? <span className={cn("leading-none", size === "sm" ? "text-base" : size === "lg" ? "text-2xl" : "text-lg")}>{c.emoji}</span> : <Icon className={icon} strokeWidth={2.2} />}
     </span>
   );
 }

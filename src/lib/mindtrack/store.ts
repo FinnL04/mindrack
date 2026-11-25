@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { defaultData, normalizeData, STORAGE_KEY } from "./repository";
 import * as M from "./mutations";
+import * as G from "./goals";
 import type { AppData } from "./types";
 
 import { pullCloud, pushCloud } from "./cloud";
+import { setCustomCategories } from "./categories";
 
 /**
  * Data lives in the cloud per account; a local copy (per user) makes the app start instantly
@@ -18,6 +20,7 @@ const listeners = new Set<() => void>();
 const localKey = (id: string) => `${STORAGE_KEY}:${id}`;
 
 function emit() {
+  setCustomCategories(state?.customCategories ?? []);
   listeners.forEach((l) => l());
 }
 
@@ -165,6 +168,20 @@ export const actions = {
   },
   updateSession: (id: string, patch: M.SessionPatch) => commit(M.updateSession(current(), id, patch, now())),
   deleteSession: (id: string) => commit(M.deleteSession(current(), id, now())),
+  addCategory: (input: G.CategoryInput) => {
+    const r = G.addCategory(current(), input, now());
+    commit(r.data);
+    return r.id;
+  },
+  updateCategory: (id: string, input: G.CategoryInput) => commit(G.updateCategory(current(), id, input)),
+  deleteCategory: (id: string) => commit(G.deleteCategory(current(), id)),
+  addGoal: (input: G.GoalInput) => {
+    const r = G.addGoal(current(), input, now());
+    commit(r.data);
+    return r.id;
+  },
+  updateGoal: (id: string, input: G.GoalInput) => commit(G.updateGoal(current(), id, input)),
+  deleteGoal: (id: string) => commit(G.deleteGoal(current(), id)),
   exportJson: () => JSON.stringify(current(), null, 2),
   importJson: (json: string) => commit(normalizeData(JSON.parse(json))),
   resetAll: () => commit(defaultData()),

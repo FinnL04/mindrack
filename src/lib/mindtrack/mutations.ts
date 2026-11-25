@@ -7,7 +7,7 @@ import type { AppData, Book, CategoryId, Profile, Session } from "./types";
 
 export class MindTrackError extends Error {}
 
-function newId(): string {
+export function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -260,6 +260,8 @@ export function addManualSession(data: AppData, input: ManualInput, now: number)
 }
 
 export interface SessionPatch {
+  /** Only for non-reading sessions; reading sessions carry book pages. */
+  category?: string;
   title?: string;
   note?: string;
   startedAt?: number;
@@ -276,6 +278,7 @@ export function updateSession(data: AppData, id: string, patch: SessionPatch, no
   const startedAt = patch.startedAt ?? s.startedAt;
   const updated: Session = {
     ...s,
+    category: patch.category && s.category !== "lesen" && patch.category !== "lesen" ? patch.category : s.category,
     title: patch.title != null ? patch.title.trim() : s.title,
     note: patch.note != null ? patch.note.trim() : s.note,
     startedAt,

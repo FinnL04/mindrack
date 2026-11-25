@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { actions, useAppData } from "@/lib/mindtrack/store";
-import { getCategory } from "@/lib/mindtrack/categories";
+import { getCategory, selectableCategories } from "@/lib/mindtrack/categories";
 import { formatDuration } from "@/lib/mindtrack/format";
 import { CategoryIcon, CategoryPill } from "./primitives";
 
@@ -39,6 +39,7 @@ export function SessionDetailDialog({ sessionId, onClose }: { sessionId: string 
   const [minutes, setMinutes] = useState("");
   const [startPage, setStartPage] = useState("");
   const [endPage, setEndPage] = useState("");
+  const [category, setCategory] = useState("");
 
   useEffect(() => {
     setEditing(false);
@@ -49,6 +50,7 @@ export function SessionDetailDialog({ sessionId, onClose }: { sessionId: string 
     setMinutes(String(Math.max(1, Math.round(session.durationMs / 60000))));
     setStartPage(session.startPage != null ? String(session.startPage) : "");
     setEndPage(session.endPage != null ? String(session.endPage) : "");
+    setCategory(session.category);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
@@ -68,6 +70,7 @@ export function SessionDetailDialog({ sessionId, onClose }: { sessionId: string 
       actions.updateSession(session.id, {
         title,
         note,
+        ...(session.category !== "lesen" && category !== session.category ? { category } : {}),
         startedAt: new Date(startedAt).getTime(),
         durationMs: Number(minutes) * 60000,
         ...(hasPages ? { startPage: Number(startPage), endPage: Number(endPage) } : {}),
@@ -156,6 +159,20 @@ export function SessionDetailDialog({ sessionId, onClose }: { sessionId: string 
             </div>
           ) : (
             <div className="space-y-3">
+              {session.category !== "lesen" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="s-cat">Kategorie</Label>
+                  <select id="s-cat" value={category} onChange={(e) => setCategory(e.target.value)} className="h-10 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground">
+                    {[...selectableCategories().filter((x) => x.id !== "lesen"), ...(c.archived ? [c] : [])].map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.emoji ? `${x.emoji} ` : ""}
+                        {x.label}
+                        {x.archived ? " (gelöscht)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="s-title">Titel / Aktivität</Label>
                 <Input id="s-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={c.titlePlaceholder} />
