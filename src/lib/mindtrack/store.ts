@@ -1,43 +1,134 @@
 import { useSyncExternalStore } from "react";
-import { localRepository, defaultData, normalizeData, STORAGE_KEY, type MindTrackRepository } from "./repository";
+import { defaultData, normalizeData, STORAGE_KEY } from "./repository";
 import * as M from "./mutations";
 import type { AppData } from "./types";
 
-const repo: MindTrackRepository = localRepository;
+import { pullCloud, pushCloud } from "./cloud";
+
+/**
+ * Data lives in the cloud per account; a local copy (per user) makes the app start instantly
+ * and keeps working offline. Every change is saved locally right away and pushed to the cloud
+ * shortly after; other devices pick it up when the app comes back into focus.
+ */
+let userId: string | null = null;
 let state: AppData | null = null;
+let pushTimer: number | null = null;
+let pushing: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const localKey = (id: string) => `${STORAGE_KEY}:${id}`;
+
+function emit() {
+  listeners.forEach((l) => l());
+}
+
+function readLocal(key: string): AppData | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? normalizeData(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(data: AppData) {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(localKey(userId), JSON.stringify(data));
+  } catch (e) {
+    console.error("MindTrack: lokales Speichern fehlgeschlagen", e);
+  }
+}
 
 function current(): AppData {
-  if (!state) state = repo.load();
+  if (!state) throw new Error("Daten werden noch geladen.");
   return state;
 }
 
+async function flush() {
+  if (pushTimer) window.clearTimeout(pushTimer);
+  pushTimer = null;
+  if (!userId || !state) return;
+  const id = userId,
+    data = state;
+  pushing = pushCloud(id, data).catch((e) => console.error("MindTrack: Cloud-Speichern fehlgeschlagen", e));
+  await pushing;
+  pushing = null;
+}
+
 function commit(next: AppData) {
-  repo.save(next);
   state = next;
-  listeners.forEach((l) => l());
+  writeLocal(next);
+  emit();
+  if (pushTimer) window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(() => void flush(), 600);
+}
+
+async function refresh() {
+  if (!userId || pushTimer || pushing) return;
+  try {
+    const remote = await pullCloud(userId);
+    if (remote && !pushTimer && JSON.stringify(remote.data) !== JSON.stringify(state)) {
+      state = remote.data;
+      writeLocal(remote.data);
+      emit();
+    }
+  } catch (e) {
+    console.error("MindTrack: Cloud-Laden fehlgeschlagen", e);
+  }
+}
+
+/** Load the signed-in user's data: cloud wins; on first sign-in this device's existing data is uploaded. */
+export async function connectUser(id: string) {
+  if (userId === id && state) return;
+  userId = id;
+  state = readLocal(localKey(id));
+  if (state) emit();
+  try {
+    const remote = await pullCloud(id);
+    if (userId !== id) return;
+    if (remote) {
+      state = remote.data;
+    } else {
+      // First time in the cloud: take what this device already had (also data from before accounts existed).
+      state = state ?? readLocal(STORAGE_KEY) ?? defaultData();
+      await pushCloud(id, state);
+    }
+    writeLocal(state);
+  } catch (e) {
+    console.error("MindTrack: Cloud-Laden fehlgeschlagen", e);
+    state = state ?? defaultData();
+  }
+  emit();
+}
+
+export async function disconnectUser() {
+  await flush();
+  userId = null;
+  state = null;
+  emit();
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) {
-      state = repo.load();
-      listeners.forEach((l) => l());
-    }
+  const onVisible = () => {
+    if (document.visibilityState === "visible") void refresh();
+    else void flush();
   };
-  window.addEventListener("storage", onStorage);
+  document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("focus", onVisible);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
+    document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("focus", onVisible);
   };
 }
 
+const getSnapshot = () => state;
 const getServerSnapshot = () => null;
 
-/** Returns null during SSR/hydration, then the persisted data. */
+/** Returns null until the account's data is loaded. */
 export function useAppDataOrNull(): AppData | null {
-  return useSyncExternalStore(subscribe, current, getServerSnapshot);
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 /** For pages rendered inside the ready app shell. */

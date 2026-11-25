@@ -15,3 +15,4 @@
 - [x] Größere Buchdatenbank: Apple Books ergänzt, Suche nach Autor/ISBN
 - [x] Buchsuche: Ausgabe in App-Sprache, ISBN exakt
 - [x] Login/Registrierung (E-Mail+Passwort) mit Supabase, App nur für Eingeloggte
+- [x] Cloud-Speicherung aller Daten pro Konto (mehrere Geräte)

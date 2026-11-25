@@ -31,3 +31,4 @@ use the editor.
 - Light/dark theme tokens: light lives on `:root`, dark on `:root.dark` in src/styles.css — equal-specificity `.dark` would be overridden by the later `:root` block.
 - Book lookup runs in the browser against keyless, CORS-enabled catalogues (Google Books, Open Library, Apple Books) in parallel, each allowed to fail; why: no backend or API keys needed for the local-first prototype.
 - App pages live under src/routes/_authenticated (client-only gate via supabase.auth.getUser, redirect to /auth); why: only signed-in users may use the app and the session lives in browser storage.
+- Each account's whole AppData document is one jsonb row in public.user_data (RLS own row); store.ts caches it per user in localStorage, pushes debounced, pulls on focus; why: simple multi-device sync with last-write-wins.
