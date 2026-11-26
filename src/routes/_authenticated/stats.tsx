@@ -26,6 +26,7 @@ import {
   type Period,
 } from "@/lib/mindtrack/stats";
 import { Card, Delta, PageHeader, SectionTitle, Stat } from "@/components/mt/primitives";
+import { ActivityHeatmap } from "@/components/mt/ActivityHeatmap";
 import { CategoryBreakdown } from "@/components/mt/CategoryBreakdown";
 import { CategoryDonut, CategoryLegend, StackedBars } from "@/components/mt/Charts";
 
@@ -90,6 +91,9 @@ function StatsPage() {
       {period === "month" && <MonthStats offset={offset} />}
       {period === "year" && <YearStats offset={offset} />}
       {period === "all" && <AllStats />}
+      <div className="mt-6">
+        <ActivityHeatmap />
+      </div>
     </div>
   );
 }

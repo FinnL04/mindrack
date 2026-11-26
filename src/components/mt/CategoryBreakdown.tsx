@@ -4,11 +4,12 @@ import type { CategoryId } from "@/lib/mindtrack/types";
 import { CategoryIcon, ProgressBar } from "./primitives";
 
 export function CategoryBreakdown({ values }: { values: Record<CategoryId, number> }) {
-  const total = CATEGORIES.reduce((s, c) => s + values[c.id], 0);
+  const list = CATEGORIES.filter((c) => !c.custom || (!c.archived) || (values[c.id] ?? 0) > 0);
+  const total = list.reduce((s, c) => s + (values[c.id] ?? 0), 0);
   return (
     <ul className="space-y-4">
-      {CATEGORIES.map((c) => {
-        const ms = values[c.id];
+      {list.map((c) => {
+        const ms = values[c.id] ?? 0;
         const pct = total > 0 ? Math.round((ms / total) * 100) : 0;
         return (
           <li key={c.id} className="flex items-center gap-3">

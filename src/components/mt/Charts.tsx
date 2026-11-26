@@ -66,7 +66,7 @@ export function StackedBars({ data, unit, height = 220 }: { data: DayBucket[]; u
 }
 
 export function CategoryDonut({ values, size = 180 }: { values: Record<CategoryId, number>; size?: number }) {
-  const data = CATEGORIES.map((c) => ({ id: c.id, name: c.label, value: values[c.id], color: c.colorVar })).filter((d) => d.value > 0);
+  const data = CATEGORIES.map((c) => ({ id: c.id, name: c.label, value: values[c.id] ?? 0, color: c.colorVar })).filter((d) => d.value > 0);
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
     <div className="relative" style={{ width: size, height: size }}>

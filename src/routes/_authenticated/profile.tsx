@@ -3,9 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { useNavigate } from "@tanstack/react-router";
+import { CategoryManager } from "@/components/mt/CategoryManager";
 import { supabase } from "@/integrations/supabase/client";
 import { disconnectUser } from "@/lib/mindtrack/store";
-import { Camera, Download, Upload, Trash2, ScanBarcode, Sparkles, Tags, Lock, Sun, Moon, LogOut } from "lucide-react";
+import { Camera, Download, Upload, Trash2, ScanBarcode, Sparkles, Lock, Sun, Moon, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ import { setTheme, useTheme } from "@/lib/mindtrack/theme";
 import { Card, PageHeader, SectionTitle } from "@/components/mt/primitives";
 
 export const Route = createFileRoute("/_authenticated/profile")({ head: () => ({ meta: [{ title: "Profil – MindTrack" }, { name: "description", content: "Name, Wochenziel und deine Daten in MindTrack verwalten." }] }), component: ProfilePage });
-const PLANNED = [{ icon: ScanBarcode, title: "Barcode-Scanner", text: "Bücher per ISBN-Scan hinzufügen." }, { icon: Tags, title: "Eigene Kategorien", text: "Kategorien individuell anlegen." }, { icon: Sparkles, title: "KI-Auswertung", text: "Persönliche Analysen und Lernempfehlungen." }];
+const PLANNED = [{ icon: ScanBarcode, title: "Barcode-Scanner", text: "Bücher per ISBN-Scan hinzufügen." }, { icon: Sparkles, title: "KI-Auswertung", text: "Persönliche Analysen und Lernempfehlungen." }];
 
 function ProfilePage() {
   const data = useAppData();
@@ -38,6 +39,7 @@ function ProfilePage() {
     <Card><SectionTitle>Einstellungen</SectionTitle><form onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="p-name">Name</Label><Input id="p-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Wie sollen wir dich nennen?" /></div><div className="space-y-1.5"><Label htmlFor="p-goal">Wochenziel (Stunden)</Label><Input id="p-goal" type="number" min={0} max={168} step={0.5} value={goalH} onChange={(e) => setGoalH(e.target.value)} /></div><div className="sm:col-span-2"><Button type="submit" variant="hero">Speichern</Button></div></form></Card>
     <Card><SectionTitle>Darstellung</SectionTitle><p className="mb-3 text-sm text-muted-foreground">Wähle das Farbschema für diese App.</p><div className="flex flex-wrap gap-2"><Button type="button" variant={theme === "light" ? "hero" : "soft"} aria-pressed={theme === "light"} onClick={() => chooseTheme("light")}><Sun /> Hell</Button><Button type="button" variant={theme === "dark" ? "hero" : "soft"} aria-pressed={theme === "dark"} onClick={() => chooseTheme("dark")}><Moon /> Dunkel</Button></div></Card>
     <AccountCard />
+    <CategoryManager />
     <Card><SectionTitle>Deine Daten</SectionTitle><p className="mb-4 text-sm text-muted-foreground">Deine Daten werden in deinem Konto in der Cloud gespeichert – melde dich auf einem anderen Gerät an, um sie dort zu sehen. Mit einem Export sicherst du sie zusätzlich als Datei.</p><div className="flex flex-wrap gap-2"><Button variant="soft" onClick={exportData}><Download /> Exportieren</Button><Button variant="soft" onClick={() => importRef.current?.click()}><Upload /> Importieren</Button><Button variant="soft" className="text-destructive" onClick={() => setResetting(true)}><Trash2 /> Alle Daten löschen</Button><input ref={importRef} type="file" accept="application/json" className="hidden" onChange={importData} /></div></Card>
     <Card><SectionTitle>In Planung</SectionTitle><div className="grid gap-3 sm:grid-cols-2">{PLANNED.map((p) => <div key={p.title} className="flex items-start gap-3 rounded-2xl border border-dashed border-border p-4 opacity-80"><p.icon className="mt-0.5 size-5 text-muted-foreground" /><div className="min-w-0 flex-1"><p className="flex items-center gap-2 text-sm font-semibold text-foreground">{p.title}<span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><Lock className="size-3" /> Noch nicht verfügbar</span></p><p className="mt-0.5 text-xs text-muted-foreground">{p.text}</p></div></div>)}</div></Card>
     <AlertDialog open={resetting} onOpenChange={setResetting}><AlertDialogContent className="rounded-3xl border-border bg-popover"><AlertDialogHeader><AlertDialogTitle>Alle Daten löschen?</AlertDialogTitle><AlertDialogDescription>Alle {data.sessions.length} Sessions, {data.books.length} Bücher und dein Profil werden unwiderruflich gelöscht. Exportiere vorher, wenn du sie behalten willst.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-xl">Abbrechen</AlertDialogCancel><AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { actions.resetAll(); toast.success("Alle Daten gelöscht"); }}>Endgültig löschen</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

@@ -85,7 +85,8 @@ export function percentChange(current: number, previous: number): number | null 
   return Math.round(((current - previous) / previous) * 100);
 }
 
-export type DayBucket = { key: string; label: string; date: number; total: number } & Record<CategoryId, number>;
+/** Category minutes/hours live under the category id; `key`/`label` are strings. */
+export type DayBucket = { key: string; label: string; date: number; total: number; [category: string]: number | string };
 
 const WEEKDAY_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const MONTH_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -103,7 +104,7 @@ export function dailyBuckets(sessions: Session[], startMs: number, days: number,
     const b = buckets[idx];
     if (!b) continue;
     const min = s.durationMs / 60_000;
-    b[s.category] += min;
+    b[s.category] = (Number(b[s.category]) || 0) + min;
     b.total += min;
   }
   return buckets;
@@ -122,7 +123,7 @@ export function monthlyBuckets(sessions: Session[], yearStart: number): DayBucke
     const b = buckets[d.getMonth()];
     if (!b) continue;
     const h = s.durationMs / 3_600_000;
-    b[s.category] += h;
+    b[s.category] = (Number(b[s.category]) || 0) + h;
     b.total += h;
   }
   return buckets;
