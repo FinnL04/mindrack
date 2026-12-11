@@ -16,3 +16,6 @@
 - [x] Buchsuche: Ausgabe in App-Sprache, ISBN exakt
 - [x] Login/Registrierung (E-Mail+Passwort) mit Supabase, App nur für Eingeloggte
 - [x] Cloud-Speicherung aller Daten pro Konto (mehrere Geräte)
+- [x] Heatmap, Ziele, eigene Kategorien
+- [ ] Progress Settings: XP pro Aktivität, Level-Kosten, +/- % für Ziele, Standardwerte, nicht rückwirkend
+- [ ] Feature-Erweiterung (zweites Dokument) umsetzen
