@@ -17,5 +17,9 @@
 - [x] Login/Registrierung (E-Mail+Passwort) mit Supabase, App nur für Eingeloggte
 - [x] Cloud-Speicherung aller Daten pro Konto (mehrere Geräte)
 - [x] Heatmap, Ziele, eigene Kategorien
-- [ ] Progress Settings: XP pro Aktivität, Level-Kosten, +/- % für Ziele, Standardwerte, nicht rückwirkend
-- [ ] Feature-Erweiterung (zweites Dokument) umsetzen
+- [ ] Progress: unveränderliche XP-/Prozent-Transaktionen und einmalige Übernahme vorhandener Sessions
+- [ ] Progress: Level, Tageslimits, Zeitraumwerte, Verlauf, Zielquote und Historie
+- [ ] Progress Settings: Aktivitäten, Level-Kosten, Ziel-Boni/-Abzüge, Limits und Standardwerte
+- [ ] Verbindliche/pausierbare Ziele mit einmaliger Abrechnung, ohne XP-Verlust bei Minuspunkten
+- [ ] Mobile Navigation und alle Progress-Funktionen auf dem Handy prüfen
+- [ ] Konkrete Regeltests sowie zentrale Abläufe im Browser prüfen

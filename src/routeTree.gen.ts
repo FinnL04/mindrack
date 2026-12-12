@@ -19,6 +19,8 @@ import { Route as AuthenticatedSessionsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedStatsRouteImport } from './routes/_authenticated/stats'
 import { Route as AuthenticatedLibraryIndexRouteImport } from './routes/_authenticated/library.index'
 import { Route as AuthenticatedLibraryBookIdRouteImport } from './routes/_authenticated/library.$bookId'
+import { Route as AuthenticatedProgressIndexRouteImport } from './routes/_authenticated/progress.index'
+import { Route as AuthenticatedProgressSettingsRouteImport } from './routes/_authenticated/progress.settings'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -71,6 +73,18 @@ const AuthenticatedLibraryBookIdRoute =
     path: '/library/$bookId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedProgressIndexRoute =
+  AuthenticatedProgressIndexRouteImport.update({
+    id: '/progress/',
+    path: '/progress/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProgressSettingsRoute =
+  AuthenticatedProgressSettingsRouteImport.update({
+    id: '/progress/settings',
+    path: '/progress/settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -81,7 +95,9 @@ export interface FileRoutesByFullPath {
   '/sessions': typeof AuthenticatedSessionsRoute
   '/stats': typeof AuthenticatedStatsRoute
   '/library/$bookId': typeof AuthenticatedLibraryBookIdRoute
+  '/progress/settings': typeof AuthenticatedProgressSettingsRoute
   '/library/': typeof AuthenticatedLibraryIndexRoute
+  '/progress/': typeof AuthenticatedProgressIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -92,7 +108,9 @@ export interface FileRoutesByTo {
   '/stats': typeof AuthenticatedStatsRoute
   '/': typeof AuthenticatedIndexRoute
   '/library/$bookId': typeof AuthenticatedLibraryBookIdRoute
+  '/progress/settings': typeof AuthenticatedProgressSettingsRoute
   '/library': typeof AuthenticatedLibraryIndexRoute
+  '/progress': typeof AuthenticatedProgressIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,7 +123,9 @@ export interface FileRoutesById {
   '/_authenticated/stats': typeof AuthenticatedStatsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/library/$bookId': typeof AuthenticatedLibraryBookIdRoute
+  '/_authenticated/progress/settings': typeof AuthenticatedProgressSettingsRoute
   '/_authenticated/library/': typeof AuthenticatedLibraryIndexRoute
+  '/_authenticated/progress/': typeof AuthenticatedProgressIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,7 +138,9 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/stats'
     | '/library/$bookId'
+    | '/progress/settings'
     | '/library/'
+    | '/progress/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -129,7 +151,9 @@ export interface FileRouteTypes {
     | '/stats'
     | '/'
     | '/library/$bookId'
+    | '/progress/settings'
     | '/library'
+    | '/progress'
   id:
     | '__root__'
     | '/_authenticated'
@@ -141,7 +165,9 @@ export interface FileRouteTypes {
     | '/_authenticated/stats'
     | '/_authenticated/'
     | '/_authenticated/library/$bookId'
+    | '/_authenticated/progress/settings'
     | '/_authenticated/library/'
+    | '/_authenticated/progress/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -221,6 +247,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLibraryBookIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/progress/': {
+      id: '/_authenticated/progress/'
+      path: '/progress'
+      fullPath: '/progress/'
+      preLoaderRoute: typeof AuthenticatedProgressIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/progress/settings': {
+      id: '/_authenticated/progress/settings'
+      path: '/progress/settings'
+      fullPath: '/progress/settings'
+      preLoaderRoute: typeof AuthenticatedProgressSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -232,7 +272,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStatsRoute: typeof AuthenticatedStatsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedLibraryBookIdRoute: typeof AuthenticatedLibraryBookIdRoute
+  AuthenticatedProgressSettingsRoute: typeof AuthenticatedProgressSettingsRoute
   AuthenticatedLibraryIndexRoute: typeof AuthenticatedLibraryIndexRoute
+  AuthenticatedProgressIndexRoute: typeof AuthenticatedProgressIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -243,7 +285,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStatsRoute: AuthenticatedStatsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedLibraryBookIdRoute: AuthenticatedLibraryBookIdRoute,
+  AuthenticatedProgressSettingsRoute: AuthenticatedProgressSettingsRoute,
   AuthenticatedLibraryIndexRoute: AuthenticatedLibraryIndexRoute,
+  AuthenticatedProgressIndexRoute: AuthenticatedProgressIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

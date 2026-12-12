@@ -1,4 +1,5 @@
 import type { AppData } from "./types";
+import { defaultProgress, normalizeProgress } from "./progress";
 
 /**
  * Persistence boundary. The app only talks to this interface, so a cloud
@@ -20,6 +21,7 @@ export function defaultData(now = Date.now()): AppData {
     customCategories: [],
     goals: [],
     active: null,
+    progress: defaultProgress(),
   };
 }
 
@@ -34,8 +36,14 @@ export function normalizeData(raw: unknown): AppData {
     books: Array.isArray(r.books) ? r.books : [],
     sessions: Array.isArray(r.sessions) ? r.sessions : [],
     customCategories: Array.isArray(r.customCategories) ? r.customCategories : [],
-    goals: Array.isArray(r.goals) ? r.goals : [],
+    goals: Array.isArray(r.goals) ? r.goals.map((g) => ({
+      ...g,
+      binding: g.binding ?? false,
+      paused: g.paused ?? false,
+      pauseRanges: Array.isArray(g.pauseRanges) ? g.pauseRanges : [],
+    })) : [],
     active: r.active ?? null,
+    progress: normalizeProgress(r.progress),
   };
 }
 

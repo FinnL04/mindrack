@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import { defaultData, normalizeData, STORAGE_KEY } from "./repository";
 import * as M from "./mutations";
 import * as G from "./goals";
-import type { AppData } from "./types";
+import type { AppData, ProgressSettings } from "./types";
+import * as P from "./progress";
 
 import { pullCloud, pushCloud } from "./cloud";
 import { setCustomCategories } from "./categories";
@@ -59,8 +60,9 @@ async function flush() {
 }
 
 function commit(next: AppData) {
-  state = next;
-  writeLocal(next);
+  const synced = P.ensureProgress(next, Date.now());
+  state = synced;
+  writeLocal(synced);
   emit();
   if (pushTimer) window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => void flush(), 600);
@@ -71,9 +73,13 @@ async function refresh() {
   try {
     const remote = await pullCloud(userId);
     if (remote && !pushTimer && JSON.stringify(remote.data) !== JSON.stringify(state)) {
-      state = remote.data;
-      writeLocal(remote.data);
-      emit();
+      const synced = P.ensureProgress(remote.data, Date.now());
+      if (synced !== remote.data) commit(synced);
+      else {
+        state = remote.data;
+        writeLocal(remote.data);
+        emit();
+      }
     }
   } catch (e) {
     console.error("MindTrack: Cloud-Laden fehlgeschlagen", e);
@@ -94,6 +100,11 @@ export async function connectUser(id: string) {
     } else {
       // First time in the cloud: take what this device already had (also data from before accounts existed).
       state = state ?? readLocal(STORAGE_KEY) ?? defaultData();
+      await pushCloud(id, state);
+    }
+    const synced = P.ensureProgress(state, Date.now());
+    if (synced !== state) {
+      state = synced;
       await pushCloud(id, state);
     }
     writeLocal(state);
@@ -166,8 +177,18 @@ export const actions = {
     commit(r.data);
     return r.session;
   },
-  updateSession: (id: string, patch: M.SessionPatch) => commit(M.updateSession(current(), id, patch, now())),
-  deleteSession: (id: string) => commit(M.deleteSession(current(), id, now())),
+  updateSession: (id: string, patch: M.SessionPatch) => {
+    const before = current();
+    const previous = before.sessions.find((s) => s.id === id) ?? null;
+    const updated = M.updateSession(before, id, patch, now());
+    const session = updated.sessions.find((s) => s.id === id) ?? null;
+    commit(P.syncSessionProgress(updated, previous, session, now()));
+  },
+  deleteSession: (id: string) => {
+    const before = current();
+    const previous = before.sessions.find((s) => s.id === id) ?? null;
+    commit(P.syncSessionProgress(M.deleteSession(before, id, now()), previous, null, now()));
+  },
   addCategory: (input: G.CategoryInput) => {
     const r = G.addCategory(current(), input, now());
     commit(r.data);
@@ -180,11 +201,25 @@ export const actions = {
     commit(r.data);
     return r.id;
   },
-  updateGoal: (id: string, input: G.GoalInput) => commit(G.updateGoal(current(), id, input)),
+  updateGoal: (id: string, input: G.GoalInput) => commit(G.updateGoal(current(), id, input, now())),
   deleteGoal: (id: string) => commit(G.deleteGoal(current(), id)),
+  setGoalPaused: (id: string, paused: boolean) => commit(G.setGoalPaused(current(), id, paused, now())),
+  updateProgressSettings: (settings: ProgressSettings) => {
+    // Settle everything pending with the old values before new settings can apply.
+    const settled = P.ensureProgress(current(), now());
+    commit(P.updateProgressSettings(settled, settings));
+  },
+  syncProgress: () => {
+    const synced = P.ensureProgress(current(), now());
+    if (synced !== current()) commit(synced);
+  },
   exportJson: () => JSON.stringify(current(), null, 2),
   importJson: (json: string) => commit(normalizeData(JSON.parse(json))),
   resetAll: () => commit(defaultData()),
 };
+
+export function sessionReward(sessionId: string) {
+  return P.rewardForSession(current(), sessionId);
+}
 
 export { MindTrackError } from "./mutations";

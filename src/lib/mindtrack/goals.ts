@@ -50,7 +50,7 @@ export function deleteCategory(data: AppData, id: string): AppData {
 
 /* ---------- Goals ---------- */
 
-export type GoalInput = Omit<Goal, "id" | "createdAt">;
+export type GoalInput = Omit<Goal, "id" | "createdAt" | "pauseRanges">;
 
 /** Which measures exist for a category: pages and finished books are only tracked for reading. */
 export function metricsFor(category: string): GoalMetric[] {
@@ -76,14 +76,37 @@ function checkGoal(input: GoalInput) {
 
 export function addGoal(data: AppData, input: GoalInput, now: number): { data: AppData; id: string } {
   checkGoal(input);
-  const g: Goal = { ...input, name: input.name.trim(), description: input.description.trim(), id: newId(), createdAt: now };
+  const g: Goal = { ...input, name: input.name.trim(), description: input.description.trim(), id: newId(), createdAt: now, pauseRanges: input.paused ? [{ start: now, end: null }] : [] };
   return { data: { ...data, goals: [...data.goals, g] }, id: g.id };
 }
 
-export function updateGoal(data: AppData, id: string, input: GoalInput): AppData {
+export function updateGoal(data: AppData, id: string, input: GoalInput, now = Date.now()): AppData {
   checkGoal(input);
   if (!data.goals.some((g) => g.id === id)) throw new MindTrackError("Ziel nicht gefunden.");
-  return { ...data, goals: data.goals.map((g) => (g.id === id ? { ...g, ...input, name: input.name.trim(), description: input.description.trim() } : g)) };
+  return {
+    ...data,
+    goals: data.goals.map((g) => {
+      if (g.id !== id) return g;
+      let pauseRanges = g.pauseRanges;
+      if (input.paused !== g.paused) pauseRanges = input.paused
+        ? [...pauseRanges, { start: now, end: null }]
+        : pauseRanges.map((p, index) => index === pauseRanges.length - 1 && p.end == null ? { ...p, end: now } : p);
+      return { ...g, ...input, name: input.name.trim(), description: input.description.trim(), pauseRanges };
+    }),
+  };
+}
+
+export function setGoalPaused(data: AppData, id: string, paused: boolean, now: number): AppData {
+  return {
+    ...data,
+    goals: data.goals.map((g) => {
+      if (g.id !== id || g.paused === paused) return g;
+      const pauseRanges = paused
+        ? [...g.pauseRanges, { start: now, end: null }]
+        : g.pauseRanges.map((p, index) => index === g.pauseRanges.length - 1 && p.end == null ? { ...p, end: now } : p);
+      return { ...g, paused, pauseRanges };
+    }),
+  };
 }
 
 /** Removes only the goal – sessions and books are untouched. */
@@ -101,7 +124,7 @@ export interface GoalWindow {
 
 export function goalWindow(g: Goal, now: Date): GoalWindow {
   const opts = { weekStartsOn: 1 as const };
-  const start = g.startDate ?? 0;
+  const start = g.startDate ?? g.createdAt;
   switch (g.period) {
     case "daily":
       return { start: Math.max(start, startOfDay(now).getTime()), end: addDays(startOfDay(now), 1).getTime() };

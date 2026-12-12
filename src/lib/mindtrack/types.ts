@@ -15,6 +15,11 @@ export interface CustomCategory {
 export type GoalMetric = "time" | "pages" | "sessions" | "streak" | "books";
 export type GoalPeriod = "daily" | "weekly" | "monthly" | "yearly" | "once" | "open";
 
+export interface GoalPauseRange {
+  start: number;
+  end: number | null;
+}
+
 export interface Goal {
   id: string;
   name: string;
@@ -32,6 +37,10 @@ export interface Goal {
   category: string;
   description: string;
   createdAt: number;
+  /** Only binding goals can cause a progress penalty when missed. */
+  binding: boolean;
+  paused: boolean;
+  pauseRanges: GoalPauseRange[];
 }
 export type BookStatus = "not_started" | "reading" | "completed";
 
@@ -82,6 +91,48 @@ export interface Profile {
   createdAt: number;
 }
 
+export interface ActivityRewardSettings {
+  /** Duration to which the configured XP and progress values refer. */
+  referenceMinutes: number;
+  xp: number;
+  progressPercent: number;
+}
+
+export interface ProgressSettings {
+  activityRewards: Record<string, ActivityRewardSettings>;
+  /** XP cost for level 1→2, 2→3, … (not cumulative XP). */
+  levelCosts: number[];
+  /** Automatic cost increase after the configured levels. */
+  levelGrowthPercent: number;
+  dailyXpCap: number;
+  dailyProgressCap: number;
+  goalSuccessXp: number;
+  goalSuccessProgressPercent: number;
+  /** Positive setting; a missed binding goal stores its negative value. */
+  goalMissPenaltyPercent: number;
+}
+
+export type ProgressEventKind = "activity" | "activity_adjustment" | "goal_success" | "goal_missed";
+
+/** Immutable reward/penalty transaction. Settings snapshots are materialized as xp/progressPercent. */
+export interface ProgressEvent {
+  id: string;
+  /** session:<id> or goal:<id>:<window-start>; prevents duplicate rewards. */
+  sourceId: string;
+  kind: ProgressEventKind;
+  category: string | null;
+  title: string;
+  occurredAt: number;
+  createdAt: number;
+  xp: number;
+  progressPercent: number;
+}
+
+export interface ProgressState {
+  settings: ProgressSettings;
+  events: ProgressEvent[];
+}
+
 export interface AppData {
   version: 1;
   profile: Profile;
@@ -90,4 +141,5 @@ export interface AppData {
   customCategories: CustomCategory[];
   goals: Goal[];
   active: ActiveSession | null;
+  progress: ProgressState;
 }
