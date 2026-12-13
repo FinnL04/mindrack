@@ -8,8 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { actions, useAppData } from "@/lib/mindtrack/store";
-import { BUILTIN_CATEGORIES, CATEGORY_COLORS } from "@/lib/mindtrack/categories";
-import type { CategoryDef, CustomCategory } from "@/lib/mindtrack/types";
+import { BUILTIN_CATEGORIES, CATEGORY_COLORS, type CategoryDef } from "@/lib/mindtrack/categories";
+import type { CustomCategory } from "@/lib/mindtrack/types";
 import { Card, CategoryIcon, SectionTitle } from "./primitives";
 
 const EMOJIS = ["💻", "🌍", "💰", "🧠", "🎵", "🏃", "🎨", "📷", "✍️", "🧘", "🗣️", "📈", "🔬", "♟️", "🍳", "🎯"];

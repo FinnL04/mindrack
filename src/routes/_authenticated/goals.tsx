@@ -140,6 +140,7 @@ function GoalDialog({ value, onClose }: { value: Goal | "new" | null; onClose: (
   const [name, setName] = useState(""), [metric, setMetric] = useState<GoalMetric>("time"), [category, setCategory] = useState("all");
   const [amount, setAmount] = useState(""), [timeUnit, setTimeUnit] = useState<"min" | "h">("min"), [period, setPeriod] = useState<GoalPeriod>("daily");
   const [start, setStart] = useState(""), [end, setEnd] = useState(""), [description, setDescription] = useState(""), [nameTouched, setNameTouched] = useState(false), [busy, setBusy] = useState(false);
+  const [binding, setBinding] = useState(false), [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!value) return;
@@ -147,6 +148,7 @@ function GoalDialog({ value, onClose }: { value: Goal | "new" | null; onClose: (
     setName(g?.name ?? ""); setMetric(g?.metric ?? "time"); setCategory(g?.category ?? "all"); setTimeUnit(g?.timeUnit ?? "min");
     setAmount(g ? String(g.metric === "time" && g.timeUnit === "h" ? g.target / 60 : g.target) : ""); setPeriod(g?.period ?? "daily");
     setStart(toInput(g?.startDate ?? null)); setEnd(toInput(g?.endDate ?? null)); setDescription(g?.description ?? ""); setNameTouched(!!g); setBusy(false);
+    setBinding(g?.binding ?? false); setPaused(g?.paused ?? false);
   }, [value]);
 
   const metrics = metricsFor(category);
@@ -168,6 +170,8 @@ function GoalDialog({ value, onClose }: { value: Goal | "new" | null; onClose: (
       target: metric === "time" ? Math.round(timeUnit === "h" ? n * 60 : n) : n,
       startDate: fromInput(start),
       endDate: period === "once" || period === "open" ? fromInput(end) : null,
+      binding,
+      paused,
     };
     setBusy(true);
     try {
@@ -241,6 +245,16 @@ function GoalDialog({ value, onClose }: { value: Goal | "new" | null; onClose: (
                 <Input id="g-end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} required={period === "once"} />
               </div>
             )}
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-2xl bg-surface p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+              <input type="checkbox" checked={binding} onChange={(e) => setBinding(e.target.checked)} className="size-4" />
+              Verbindlich – kann Fortschritt kosten
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+              <input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} className="size-4" />
+              Pausiert
+            </label>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="g-name">Name</Label>
