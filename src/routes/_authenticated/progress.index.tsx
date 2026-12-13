@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { format } from "date-fns";
+import { format, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { de } from "date-fns/locale";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, ChevronRight, History, Settings2, Sparkles, Star, Target, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { actions, useAppData } from "@/lib/mindtrack/store";
 import { getCategory } from "@/lib/mindtrack/categories";
+import { formatDuration } from "@/lib/mindtrack/format";
 import { goalSuccessRate, levelFromXp, periodStarts, progressChart, progressDelta, totalProgressPercent, totalXp } from "@/lib/mindtrack/progress";
 import { Card, CategoryIcon, EmptyState, PageHeader, ProgressBar, SectionTitle, Stat } from "@/components/mt/primitives";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,21 @@ export const Route = createFileRoute("/_authenticated/progress/")({
 const percent = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const integer = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${percent.format(Math.abs(value))} %`;
+type ProgressPeriod = "week" | "month" | "year" | "all";
+const PROGRESS_PERIODS: { id: ProgressPeriod; label: string }[] = [
+  { id: "week", label: "Woche" },
+  { id: "month", label: "Monat" },
+  { id: "year", label: "Jahr" },
+  { id: "all", label: "Gesamt" },
+];
+
+function progressPeriodRange(period: ProgressPeriod, now: Date, createdAt: number): { start: number; end: number } {
+  const end = now.getTime() + 1;
+  if (period === "week") return { start: startOfWeek(now, { weekStartsOn: 1 }).getTime(), end };
+  if (period === "month") return { start: startOfMonth(now).getTime(), end };
+  if (period === "year") return { start: startOfYear(now).getTime(), end };
+  return { start: Math.min(createdAt, now.getTime()), end };
+}
 
 function ProgressTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
   if (!active || !payload?.length) return null;
@@ -38,6 +54,7 @@ function ProgressTooltip({ active, payload, label }: { active?: boolean; payload
 function ProgressPage() {
   const data = useAppData();
   const [days, setDays] = useState(30);
+  const [statsPeriod, setStatsPeriod] = useState<ProgressPeriod>("month");
   const [showAll, setShowAll] = useState(false);
   useEffect(() => { actions.syncProgress(); }, []);
 
@@ -58,14 +75,36 @@ function ProgressPage() {
   }, [data.progress.events, data.progress.settings]);
   const chart = useMemo(() => progressChart(data.progress.events, summary.now, days), [data.progress.events, summary.now, days]);
   const events = useMemo(() => [...data.progress.events].sort((a, b) => b.occurredAt - a.occurredAt), [data.progress.events]);
-  const categoryXp = useMemo(() => {
-    const values = new Map<string, number>();
-    for (const e of data.progress.events) {
-      if (!e.category || (e.kind !== "activity" && e.kind !== "activity_adjustment")) continue;
-      values.set(e.category, (values.get(e.category) ?? 0) + e.xp);
-    }
-    return [...values.entries()].map(([id, xp]) => ({ id, xp })).filter((x) => x.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 3);
-  }, [data.progress.events]);
+  const periodStats = useMemo(() => {
+    const range = progressPeriodRange(statsPeriod, summary.now, data.profile.createdAt);
+    const periodEvents = data.progress.events.filter((event) => event.occurredAt >= range.start && event.occurredAt < range.end);
+    const periodSessions = data.sessions.filter((session) => session.startedAt >= range.start && session.startedAt < range.end);
+    const categoryIds = new Set<string>([
+      ...periodSessions.map((session) => session.category),
+      ...periodEvents.flatMap((event) => event.category ? [event.category] : []),
+    ]);
+    const categories = [...categoryIds].map((id) => {
+      const sessions = periodSessions.filter((session) => session.category === id);
+      const events = periodEvents.filter((event) => event.category === id);
+      return {
+        id,
+        progress: events.reduce((sum, event) => sum + event.progressPercent, 0),
+        xp: events.reduce((sum, event) => sum + event.xp, 0),
+        sessions: sessions.length,
+        durationMs: sessions.reduce((sum, session) => sum + session.durationMs, 0),
+      };
+    }).sort((a, b) => b.progress - a.progress || b.xp - a.xp);
+    return {
+      progress: periodEvents.reduce((sum, event) => sum + event.progressPercent, 0),
+      xp: periodEvents.reduce((sum, event) => sum + event.xp, 0),
+      sessions: periodSessions.length,
+      durationMs: periodSessions.reduce((sum, session) => sum + session.durationMs, 0),
+      activeDays: new Set(periodSessions.map((session) => new Date(session.startedAt).toDateString())).size,
+      goals: goalSuccessRate(periodEvents),
+      categories,
+    };
+  }, [data.profile.createdAt, data.progress.events, data.sessions, statsPeriod, summary.now]);
+  const categoryBarMax = Math.max(0.001, ...periodStats.categories.map((category) => category.progress));
   const overallDelta = summary.total;
 
   return (
@@ -146,7 +185,43 @@ function ProgressPage() {
         </div>
       </Card>
 
-      {categoryXp.length > 0 && <Card><SectionTitle>XP nach Kategorien</SectionTitle><div className="space-y-3">{categoryXp.map(({ id, xp }) => <div key={id} className="flex items-center gap-3"><CategoryIcon id={id} size="sm" /><span className="min-w-0 flex-1 truncate text-sm font-medium">{getCategory(id).label}</span><span className="text-sm font-semibold tabular text-primary-glow">+{integer.format(xp)} XP</span></div>)}</div></Card>}
+      <Card>
+        <SectionTitle
+          action={<div className="inline-flex max-w-full rounded-xl bg-surface-2 p-1">{PROGRESS_PERIODS.map((period) => <button key={period.id} type="button" aria-pressed={statsPeriod === period.id} onClick={() => setStatsPeriod(period.id)} className={cn("rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3", statsPeriod === period.id ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground")}>{period.label}</button>)}</div>}
+        >
+          Progress-Statistiken
+        </SectionTitle>
+        <p className="mb-4 text-sm text-muted-foreground">Deine Entwicklung im ausgewählten Zeitraum – nach Kategorie aufgeschlüsselt.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Progress</p><p className={cn("mt-1 text-lg font-semibold tabular", periodStats.progress >= 0 ? "text-success" : "text-destructive")}>{signed(periodStats.progress)}</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">XP gesammelt</p><p className="mt-1 text-lg font-semibold tabular text-primary-glow">{periodStats.xp > 0 ? "+" : ""}{integer.format(periodStats.xp)} XP</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Sessions</p><p className="mt-1 text-lg font-semibold tabular text-foreground">{integer.format(periodStats.sessions)}</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Aktive Tage</p><p className="mt-1 text-lg font-semibold tabular text-foreground">{integer.format(periodStats.activeDays)}</p></div>
+        </div>
+        <div className="mt-5 space-y-3">
+          {periodStats.categories.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">In diesem Zeitraum gibt es noch keine Kategorie-Daten.</p> : periodStats.categories.map((category) => {
+            const definition = getCategory(category.id);
+            return <div key={category.id} className="rounded-2xl bg-surface p-3 sm:p-4">
+              <div className="flex items-center gap-3">
+                <CategoryIcon id={category.id} size="sm" />
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{definition.label}</p><p className="text-xs text-muted-foreground">{category.sessions} {category.sessions === 1 ? "Session" : "Sessions"} · {formatDuration(category.durationMs, { short: true })}</p></div>
+                <span className={cn("shrink-0 text-sm font-semibold tabular", category.progress >= 0 ? "text-success" : "text-destructive")}>{signed(category.progress)}</span>
+              </div>
+              <ProgressBar value={category.progress > 0 ? category.progress / categoryBarMax * 100 : 0} color={definition.colorVar} className="mt-3 h-1.5" />
+              <div className="mt-2 flex justify-end text-xs tabular text-muted-foreground"><span>{category.xp > 0 ? "+" : ""}{integer.format(category.xp)} XP</span></div>
+            </div>;
+          })}
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle>Weitere Kennzahlen</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Investierte Zeit</p><p className="mt-1 font-display text-xl font-semibold tabular text-foreground">{formatDuration(periodStats.durationMs, { short: true })}</p><p className="mt-1 text-xs text-muted-foreground">{PROGRESS_PERIODS.find((period) => period.id === statsPeriod)?.label}</p></div>
+          <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Ø pro Session</p><p className="mt-1 font-display text-xl font-semibold tabular text-foreground">{periodStats.sessions ? formatDuration(periodStats.durationMs / periodStats.sessions, { short: true }) : "–"}</p><p className="mt-1 text-xs text-muted-foreground">Durchschnittliche Dauer</p></div>
+          <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Zielquote</p><p className="mt-1 font-display text-xl font-semibold tabular text-foreground">{periodStats.goals.rate == null ? "–" : `${periodStats.goals.rate} %`}</p><p className="mt-1 text-xs text-muted-foreground">{periodStats.goals.achieved} erreicht · {periodStats.goals.missed} verfehlt</p></div>
+        </div>
+      </Card>
 
       <section>
         <SectionTitle action={events.length > 12 ? <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>{showAll ? "Weniger" : "Alle anzeigen"}<ChevronRight className={cn("transition-transform", showAll && "rotate-90")} /></Button> : undefined}><span className="inline-flex items-center gap-2"><History className="size-4" /> Fortschrittshistorie</span></SectionTitle>
