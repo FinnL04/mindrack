@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Code2, Headphones, Hammer, RotateCcw, Tag, type LucideIcon } from "lucide-react";
+import { BookOpen, GraduationCap, Code2, Headphones, Hammer, Dumbbell, RotateCcw, Tag, type LucideIcon } from "lucide-react";
 import type { CategoryId, CustomCategory } from "./types";
 
 export interface CategoryDef {
@@ -70,6 +70,16 @@ export const BUILTIN_CATEGORIES: CategoryDef[] = [
     titleLabel: "Woran arbeitest du?",
     titlePlaceholder: "z. B. Eigenes Webprojekt",
     suggestions: ["Eigenes Projekt", "Programmierprojekt", "Übungen", "Geschäftsprojekt"],
+  },
+  {
+    id: "fitness",
+    label: "Fitness",
+    icon: Dumbbell,
+    colorVar: "var(--cat-fitness)",
+    description: "Training, Sport, Bewegung",
+    titleLabel: "Welches Training?",
+    titlePlaceholder: "z. B. Krafttraining",
+    suggestions: ["Krafttraining", "Laufen", "Yoga", "Radfahren", "Schwimmen"],
   },
 ];
 

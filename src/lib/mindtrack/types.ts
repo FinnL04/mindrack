@@ -1,4 +1,4 @@
-/** Built-in ids ("lesen", "lernen", "skills", "hoeren", "praxis") or the id of a custom category. */
+/** Built-in ids ("lesen", "lernen", "skills", "hoeren", "praxis", "fitness") or the id of a custom category. */
 export type CategoryId = string;
 
 export interface CustomCategory {
@@ -91,8 +91,12 @@ export interface Profile {
   createdAt: number;
 }
 
+/** What a reward is measured in: minutes, read pages, finished books or units (one per session). */
+export type RewardUnit = "minutes" | "pages" | "books" | "units";
+
 export interface ActivityRewardSettings {
-  /** Duration to which the configured XP and progress values refer. */
+  unit: RewardUnit;
+  /** Amount of `unit` to which the configured XP and progress values refer (name kept for stored data). */
   referenceMinutes: number;
   xp: number;
   progressPercent: number;

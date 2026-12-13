@@ -19,7 +19,7 @@ function checkCategory(data: AppData, input: CategoryInput, ignoreId?: string) {
   if (name.length > 40) throw new MindTrackError("Der Name darf höchstens 40 Zeichen lang sein.");
   if (!input.emoji.trim()) throw new MindTrackError("Bitte wähle ein Emoji.");
   const deletedBuiltins = data.deletedCategories.map((id) => getCategory(id).label.toLowerCase());
-  const builtin = ["lesen", "lernen", "skills", "hören", "hoeren", "praxis"];
+  const builtin = ["lesen", "lernen", "skills", "hören", "hoeren", "praxis", "fitness"];
   const lower = name.toLowerCase();
   if (builtin.includes(lower) || deletedBuiltins.includes(lower) || data.customCategories.some((c) => c.id !== ignoreId && !c.archived && c.name.trim().toLowerCase() === lower))
     throw new MindTrackError(`Eine Kategorie „${name}“ gibt es schon.`);

@@ -159,3 +159,23 @@ describe("Level und Stabilität der Historie", () => {
     expect(levelFromXp(totalXp(data.progress.events), data.progress.settings).level).toBeGreaterThan(1);
   });
 });
+
+describe("reward units", () => {
+  function withUnit(unit: "pages" | "units" | "books", category = "lesen"): AppData {
+    const d = defaultData();
+    const s = d.progress.settings;
+    return { ...d, progress: { ...d.progress, settings: { ...s, activityRewards: { ...s.activityRewards, [category]: { unit, referenceMinutes: unit === "pages" ? 10 : 1, xp: 10, progressPercent: 0.1 } } } } };
+  }
+  it("rewards reading per page", () => {
+    expect(totalXp(withSession(withUnit("pages"), session({ pagesRead: 25 })))).toBe(25);
+  });
+  it("rewards one unit per session regardless of duration", () => {
+    expect(totalXp(withSession(withUnit("units", "fitness"), session({ category: "fitness", durationMs: 90 * MIN })))).toBe(10);
+  });
+  it("rewards a book only when the session reaches its last page", () => {
+    const base = withUnit("books");
+    const data = { ...base, books: [{ id: "b1", title: "B", author: "", cover: "", totalPages: 200, currentPage: 200, status: "completed" as const, createdAt: now, completedAt: now }] };
+    expect(totalXp(withSession(data, session({ bookId: "b1", startPage: 150, endPage: 200, pagesRead: 50 })))).toBe(10);
+    expect(totalXp(withSession(data, session({ bookId: "b1", startPage: 100, endPage: 150, pagesRead: 50 })))).toBe(0);
+  });
+});

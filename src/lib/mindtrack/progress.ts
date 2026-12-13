@@ -1,19 +1,20 @@
 import { addDays, endOfDay, startOfDay, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { goalWindow, type GoalWindow } from "./goals";
-import type { ActivityRewardSettings, AppData, Goal, ProgressEvent, ProgressSettings, ProgressState, Session } from "./types";
+import type { ActivityRewardSettings, RewardUnit, AppData, Goal, ProgressEvent, ProgressSettings, ProgressState, Session } from "./types";
 
 export const PROGRESS_BASE_PERCENT = 0;
 export const DEFAULT_LEVEL_COSTS = [100, 1_000, 3_000, 6_000, 10_000, 15_000, 22_000, 30_000, 40_000];
-export const DEFAULT_CUSTOM_ACTIVITY: ActivityRewardSettings = { referenceMinutes: 30, xp: 15, progressPercent: 0.4 };
+export const DEFAULT_CUSTOM_ACTIVITY: ActivityRewardSettings = { unit: "minutes", referenceMinutes: 30, xp: 15, progressPercent: 0.4 };
 
 export function defaultProgressSettings(): ProgressSettings {
   return {
     activityRewards: {
-      lesen: { referenceMinutes: 30, xp: 15, progressPercent: 0.4 },
-      lernen: { referenceMinutes: 45, xp: 25, progressPercent: 0.7 },
-      skills: { referenceMinutes: 60, xp: 30, progressPercent: 0.8 },
-      hoeren: { referenceMinutes: 30, xp: 10, progressPercent: 0.2 },
-      praxis: { referenceMinutes: 60, xp: 25, progressPercent: 0.6 },
+      lesen: { unit: "minutes", referenceMinutes: 30, xp: 15, progressPercent: 0.4 },
+      lernen: { unit: "minutes", referenceMinutes: 45, xp: 25, progressPercent: 0.7 },
+      skills: { unit: "minutes", referenceMinutes: 60, xp: 30, progressPercent: 0.8 },
+      hoeren: { unit: "minutes", referenceMinutes: 30, xp: 10, progressPercent: 0.2 },
+      praxis: { unit: "minutes", referenceMinutes: 60, xp: 25, progressPercent: 0.6 },
+      fitness: { unit: "units", referenceMinutes: 1, xp: 20, progressPercent: 0.5 },
     },
     levelCosts: [...DEFAULT_LEVEL_COSTS],
     levelGrowthPercent: 35,
@@ -32,9 +33,17 @@ export function defaultProgress(): ProgressState {
 const finite = (value: unknown, fallback: number) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
 const nonNegative = (value: unknown, fallback: number) => Math.max(0, finite(value, fallback));
 
+export const REWARD_UNITS: RewardUnit[] = ["minutes", "pages", "books", "units"];
+/** Pages and books can only be measured for reading sessions. */
+export function unitsFor(category: string): RewardUnit[] {
+  return category === "lesen" ? REWARD_UNITS : ["minutes", "units"];
+}
+
 function normalizeActivity(raw: unknown, fallback: ActivityRewardSettings): ActivityRewardSettings {
   const r = raw && typeof raw === "object" ? raw as Partial<ActivityRewardSettings> : {};
+  const unit = REWARD_UNITS.includes(r.unit as RewardUnit) ? r.unit as RewardUnit : r.referenceMinutes != null ? "minutes" : fallback.unit;
   return {
+    unit,
     referenceMinutes: Math.max(1, finite(r.referenceMinutes, fallback.referenceMinutes)),
     xp: nonNegative(r.xp, fallback.xp),
     progressPercent: nonNegative(r.progressPercent, fallback.progressPercent),
@@ -83,7 +92,9 @@ export function updateProgressSettings(data: AppData, settings: ProgressSettings
 
 export function validateProgressSettings(settings: ProgressSettings): void {
   for (const reward of Object.values(settings.activityRewards)) {
-    if (!Number.isFinite(reward.referenceMinutes) || reward.referenceMinutes < 1 || reward.referenceMinutes > 1_440) throw new Error("Die Bezugsdauer muss zwischen 1 und 1.440 Minuten liegen.");
+    if (!REWARD_UNITS.includes(reward.unit)) throw new Error("Bitte wähle eine gültige Einheit.");
+    if (!Number.isFinite(reward.referenceMinutes) || reward.referenceMinutes < 1 || reward.referenceMinutes > 100_000) throw new Error("Der Bezugswert muss mindestens 1 sein.");
+    if (reward.unit === "minutes" && reward.referenceMinutes > 1_440) throw new Error("Die Bezugsdauer darf höchstens 1.440 Minuten betragen.");
     if (!Number.isFinite(reward.xp) || reward.xp < 0 || reward.xp > 100_000) throw new Error("XP pro Aktivität müssen zwischen 0 und 100.000 liegen.");
     if (!Number.isFinite(reward.progressPercent) || reward.progressPercent < 0 || reward.progressPercent > 100) throw new Error("Der Aktivitäts-Fortschritt muss zwischen 0 und 100 % liegen.");
   }
@@ -107,12 +118,25 @@ function activityEventsOn(events: ProgressEvent[], day: number): ProgressEvent[]
   return events.filter((e) => (e.kind === "activity" || e.kind === "activity_adjustment") && startOfDay(new Date(e.occurredAt)).getTime() === startOfDay(new Date(day)).getTime());
 }
 
+/** How much of a reward unit one session produced. A book counts when this session read up to its last page. */
+export function sessionAmount(data: AppData, session: Session, unit: RewardUnit): number {
+  switch (unit) {
+    case "minutes": return session.durationMs / 60_000;
+    case "pages": return Math.max(0, session.pagesRead ?? 0);
+    case "units": return 1;
+    case "books": {
+      const book = session.bookId ? data.books.find((b) => b.id === session.bookId) : undefined;
+      return book && book.totalPages > 0 && session.endPage != null && session.endPage >= book.totalPages && (session.startPage ?? 0) < book.totalPages ? 1 : 0;
+    }
+  }
+}
+
 /** Calculates and stores a session reward once. Both caps apply per local calendar day. */
 export function rewardSession(data: AppData, session: Session, now: number): AppData {
   const reward = activityReward(data.progress.settings, session.category);
-  const minutes = session.durationMs / 60_000;
-  const rawXp = Math.round(reward.xp * minutes / reward.referenceMinutes);
-  const rawProgress = reward.progressPercent * minutes / reward.referenceMinutes;
+  const amount = sessionAmount(data, session, reward.unit);
+  const rawXp = Math.round(reward.xp * amount / reward.referenceMinutes);
+  const rawProgress = reward.progressPercent * amount / reward.referenceMinutes;
   const sameDay = activityEventsOn(data.progress.events, session.startedAt);
   const usedXp = sameDay.reduce((sum, e) => sum + e.xp, 0);
   const usedProgress = sameDay.reduce((sum, e) => sum + e.progressPercent, 0);
@@ -130,7 +154,7 @@ function netSessionReward(events: ProgressEvent[], sessionId: string): { xp: num
 }
 
 function rewardRelevantSame(a: Session, b: Session): boolean {
-  return a.category === b.category && a.startedAt === b.startedAt && a.durationMs === b.durationMs;
+  return a.category === b.category && a.startedAt === b.startedAt && a.durationMs === b.durationMs && a.pagesRead === b.pagesRead && a.endPage === b.endPage;
 }
 
 /** Editing or deleting a session appends a reversal; no old transaction is rewritten. */

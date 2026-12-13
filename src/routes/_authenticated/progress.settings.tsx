@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { actions, useAppData } from "@/lib/mindtrack/store";
-import { activityReward, defaultProgressSettings } from "@/lib/mindtrack/progress";
+import { activityReward, defaultProgressSettings, unitsFor } from "@/lib/mindtrack/progress";
 import { selectableCategories } from "@/lib/mindtrack/categories";
 import { Card, CategoryIcon, PageHeader, SectionTitle } from "@/components/mt/primitives";
-import type { ActivityRewardSettings, ProgressSettings } from "@/lib/mindtrack/types";
+import type { ActivityRewardSettings, ProgressSettings, RewardUnit } from "@/lib/mindtrack/types";
 
 export const Route = createFileRoute("/_authenticated/progress/settings")({
   head: () => ({
@@ -30,6 +30,8 @@ function NumberInput({ id, value, onChange, min = 0, step = 1 }: { id: string; v
   useEffect(() => { if (Number.isFinite(value)) setText(String(value)); }, [value]);
   return <Input id={id} type="number" inputMode="decimal" min={min} step={step} value={text} onChange={(e) => { const next = e.target.value; setText(next); onChange(next.trim() === "" ? Number.NaN : Number(next.replace(",", "."))); }} />;
 }
+
+const UNIT_LABEL: Record<RewardUnit, string> = { minutes: "Minuten", pages: "Seiten", books: "Bücher", units: "Einheiten" };
 
 function ProgressSettingsPage() {
   const data = useAppData();
@@ -59,15 +61,21 @@ function ProgressSettingsPage() {
 
       <Card>
         <SectionTitle>Belohnung pro Aktivität</SectionTitle>
-        <p className="mb-5 text-sm text-muted-foreground">Lege für jede Kategorie eine Bezugsdauer und deren Belohnung fest. Andere Dauern werden proportional berechnet.</p>
+        <p className="mb-5 text-sm text-muted-foreground">Wähle je Kategorie, wonach belohnt wird – Minuten, Einheiten (jede Session zählt als eine Einheit) und beim Lesen auch Seiten oder beendete Bücher. Andere Mengen werden proportional berechnet.</p>
         <div className="space-y-4">
           {categories.map((category) => {
             const reward = activityReward(settings, category.id);
             return (
               <div key={category.id} className="rounded-2xl border border-border bg-surface p-4">
                 <div className="mb-4 flex items-center gap-3"><CategoryIcon id={category.id} size="sm" /><div className="min-w-0"><p className="truncate text-sm font-semibold">{category.label}</p><p className="truncate text-xs text-muted-foreground">{category.description}</p></div></div>
+                <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Einheit für ${category.label}`}>
+                  {unitsFor(category.id).map((unit) => (
+                    <button key={unit} type="button" role="radio" aria-checked={reward.unit === unit} onClick={() => patchActivity(category.id, { unit, referenceMinutes: unit === "minutes" ? 30 : unit === "pages" ? 20 : 1 })}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${reward.unit === unit ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{UNIT_LABEL[unit]}</button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  <div className="space-y-1.5"><Label htmlFor={`minutes-${category.id}`} className="text-xs">Minuten</Label><NumberInput id={`minutes-${category.id}`} min={1} value={reward.referenceMinutes} onChange={(referenceMinutes) => patchActivity(category.id, { referenceMinutes })} /></div>
+                  <div className="space-y-1.5"><Label htmlFor={`minutes-${category.id}`} className="text-xs">{UNIT_LABEL[reward.unit]}</Label><NumberInput id={`minutes-${category.id}`} min={1} value={reward.referenceMinutes} onChange={(referenceMinutes) => patchActivity(category.id, { referenceMinutes })} /></div>
                   <div className="space-y-1.5"><Label htmlFor={`xp-${category.id}`} className="text-xs">XP</Label><NumberInput id={`xp-${category.id}`} value={reward.xp} onChange={(xp) => patchActivity(category.id, { xp })} /></div>
                   <div className="space-y-1.5"><Label htmlFor={`progress-${category.id}`} className="text-xs">Progress %</Label><NumberInput id={`progress-${category.id}`} step={0.1} value={reward.progressPercent} onChange={(progressPercent) => patchActivity(category.id, { progressPercent })} /></div>
                 </div>
