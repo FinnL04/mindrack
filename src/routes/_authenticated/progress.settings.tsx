@@ -108,7 +108,7 @@ function ProgressSettingsPage() {
         </div>
       </Card>
 
-      <div className="sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 -mx-2 mt-6 rounded-2xl border border-border bg-popover/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg backdrop-blur-md md:bottom-4 md:mx-0">
+      <div className="mt-6 rounded-2xl border border-border bg-popover px-4 py-4">
         <Button variant="hero" size="lg" className="w-full" onClick={save}><Save /> Änderungen speichern</Button>
         <p className="mt-2 text-center text-xs text-muted-foreground">Gilt nur für neue Belohnungen und zukünftig abgerechnete Ziele.</p>
       </div>
