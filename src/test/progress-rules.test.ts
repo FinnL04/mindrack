@@ -41,7 +41,7 @@ describe("Aktivitäts-Belohnungen", () => {
     const base = defaultData(now);
     const rewarded = withSession(base, session({ id: "s2", durationMs: 60 * MIN }));
     expect(totalXp(rewarded.progress.events)).toBe(30);
-    expect(totalProgressPercent(rewarded.progress.events)).toBeCloseTo(100.8, 3);
+    expect(totalProgressPercent(rewarded.progress.events)).toBeCloseTo(0.8, 3);
   });
 
   it("hält das tägliche XP- und Progress-Limit ein", () => {
@@ -50,7 +50,7 @@ describe("Aktivitäts-Belohnungen", () => {
     const first = withSession(capped, session({ id: "s1", startedAt: now - 60 * MIN, durationMs: 60 * MIN }));
     const second = withSession(first, session({ id: "s2", startedAt: now - 30 * MIN, durationMs: 30 * MIN }));
     expect(totalXp(second.progress.events)).toBe(20);
-    expect(totalProgressPercent(second.progress.events)).toBeCloseTo(100.5, 3);
+    expect(totalProgressPercent(second.progress.events)).toBeCloseTo(0.5, 3);
   });
 
   it("rechnet bei der nächsten Session dieselben Tagesgrenzen neu, wenn der Tag wechselt", () => {
@@ -80,7 +80,7 @@ describe("Bearbeiten und Löschen", () => {
     const base = withSession(defaultData(now), session());
     const deleted = syncSessionProgress({ ...base, sessions: [] }, session(), null, now);
     expect(totalXp(deleted.progress.events)).toBe(0);
-    expect(totalProgressPercent(deleted.progress.events)).toBe(100);
+    expect(totalProgressPercent(deleted.progress.events)).toBe(0);
     expect(deleted.progress.events.length).toBe(2);
   });
 });
@@ -155,7 +155,7 @@ describe("Level und Stabilität der Historie", () => {
       data = withSession(data, session({ id: `s${i}`, startedAt, durationMs: 45 * MIN }));
     }
     expect(totalXp(data.progress.events)).toBeGreaterThan(0);
-    expect(totalProgressPercent(data.progress.events)).toBeGreaterThanOrEqual(100);
+    expect(totalProgressPercent(data.progress.events)).toBeGreaterThanOrEqual(0);
     expect(levelFromXp(totalXp(data.progress.events), data.progress.settings).level).toBeGreaterThan(1);
   });
 });

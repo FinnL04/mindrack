@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { cn } from "@/lib/utils";
 import { actions, useAppData } from "@/lib/mindtrack/store";
 import { BUILTIN_CATEGORIES, CATEGORY_COLORS } from "@/lib/mindtrack/categories";
-import type { CustomCategory } from "@/lib/mindtrack/types";
+import type { CategoryDef, CustomCategory } from "@/lib/mindtrack/types";
 import { Card, CategoryIcon, SectionTitle } from "./primitives";
 
 const EMOJIS = ["💻", "🌍", "💰", "🧠", "🎵", "🏃", "🎨", "📷", "✍️", "🧘", "🗣️", "📈", "🔬", "♟️", "🍳", "🎯"];
@@ -18,6 +18,7 @@ export function CategoryManager() {
   const data = useAppData();
   const [editing, setEditing] = useState<CustomCategory | "new" | null>(null);
   const [deleting, setDeleting] = useState<CustomCategory | null>(null);
+  const [deletingBuiltin, setDeletingBuiltin] = useState<CategoryDef | null>(null);
   const own = data.customCategories.filter((c) => !c.archived);
   const archived = data.customCategories.filter((c) => c.archived);
 
@@ -25,11 +26,22 @@ export function CategoryManager() {
     <Card>
       <SectionTitle action={<Button variant="soft" size="sm" onClick={() => setEditing("new")}><Plus /> Kategorie hinzufügen</Button>}>Kategorien</SectionTitle>
       <div className="flex flex-wrap gap-2">
-        {BUILTIN_CATEGORIES.map((c) => (
-          <span key={c.id} className="inline-flex items-center gap-2 rounded-xl bg-surface py-1.5 pl-1.5 pr-3 text-sm text-foreground"><CategoryIcon id={c.id} size="sm" />{c.label}</span>
-        ))}
+        {BUILTIN_CATEGORIES.map((c) => {
+          const deleted = data.deletedCategories.includes(c.id);
+          return (
+            <div key={c.id} className={cn("inline-flex items-center gap-1.5 rounded-xl py-1.5 pl-1.5 pr-2 text-sm", deleted ? "border border-dashed border-border text-muted-foreground" : "bg-surface text-foreground")}>
+              <CategoryIcon id={c.id} size="sm" />
+              <span className={cn(deleted && "line-through opacity-60")}>{c.label}</span>
+              {deleted ? (
+                <Button variant="ghost" size="icon" className="size-7" aria-label={`${c.label} wiederherstellen`} onClick={() => { try { actions.restoreCategory(c.id); toast.success("Kategorie wiederhergestellt"); } catch (e) { toast.error((e as Error).message); } }}><RotateCcw className="size-3.5" /></Button>
+              ) : (
+                <Button variant="ghost" size="icon" className="size-7 text-destructive" aria-label={`${c.label} löschen`} onClick={() => setDeletingBuiltin(c)}><Trash2 className="size-3.5" /></Button>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Standardkategorien bleiben immer erhalten.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Gelöschte Standardkategorien tauchen nicht mehr bei neuen Aktivitäten auf – alte Einträge und Statistiken bleiben unverändert.</p>
       <div className="mt-4 space-y-2">
         {own.length === 0 && <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Noch keine eigenen Kategorien – lege z. B. „Sprachen 🌍“ oder „Musik 🎵“ an.</p>}
         {own.map((c) => (
@@ -46,6 +58,18 @@ export function CategoryManager() {
         {archived.length > 0 && <p className="pt-1 text-xs text-muted-foreground">Gelöscht, aber in alten Sessions sichtbar: {archived.map((c) => `${c.emoji} ${c.name}`).join(", ")}</p>}
       </div>
       <CategoryDialog value={editing} onClose={() => setEditing(null)} />
+      <AlertDialog open={!!deletingBuiltin} onOpenChange={(o) => !o && setDeletingBuiltin(null)}>
+        <AlertDialogContent className="rounded-3xl border-border bg-popover">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Kategorie „{deletingBuiltin?.label}“ löschen?</AlertDialogTitle>
+            <AlertDialogDescription>Möchtest du diese Standardkategorie wirklich löschen? Sie erscheint nicht mehr bei neuen Aktivitäten – alte Einträge und Statistiken bleiben unverändert. Du kannst sie jederzeit wiederherstellen.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Abbrechen</AlertDialogCancel>
+            <AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { try { if (deletingBuiltin) { actions.deleteCategory(deletingBuiltin.id); toast.success("Kategorie gelöscht – du kannst sie hier wiederherstellen."); } } catch (e) { toast.error((e as Error).message); } }}>Löschen</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent className="rounded-3xl border-border bg-popover">
           <AlertDialogHeader>

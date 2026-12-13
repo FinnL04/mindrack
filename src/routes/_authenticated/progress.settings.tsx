@@ -53,7 +53,7 @@ function ProgressSettingsPage() {
   }
 
   return (
-    <div className="space-y-6 pb-4">
+    <div className="space-y-6 pb-0">
       <Button asChild variant="ghost" className="-ml-3"><Link to="/progress"><ArrowLeft /> Zurück zu Progress</Link></Button>
       <PageHeader title="Progress Settings" subtitle="Passe dein Fortschrittssystem an. Bereits gespeicherte XP, Prozentwerte und Historieneinträge bleiben unverändert." action={<Button variant="soft" onClick={resetDefaults}><RotateCcw /> <span className="hidden sm:inline">Standardwerte</span><span className="sm:hidden">Standard</span></Button>} />
 
@@ -108,7 +108,7 @@ function ProgressSettingsPage() {
         </div>
       </Card>
 
-      <div className="sticky bottom-28 z-10 rounded-2xl border border-border bg-popover/95 p-3 shadow-lg backdrop-blur-md md:bottom-4">
+      <div className="sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 -mx-2 mt-6 rounded-2xl border border-border bg-popover/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg backdrop-blur-md md:bottom-4 md:mx-0">
         <Button variant="hero" size="lg" className="w-full" onClick={save}><Save /> Änderungen speichern</Button>
         <p className="mt-2 text-center text-xs text-muted-foreground">Gilt nur für neue Belohnungen und zukünftig abgerechnete Ziele.</p>
       </div>

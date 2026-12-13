@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Code2, Headphones, Hammer, Tag, type LucideIcon } from "lucide-react";
+import { BookOpen, GraduationCap, Code2, Headphones, Hammer, RotateCcw, Tag, type LucideIcon } from "lucide-react";
 import type { CategoryId, CustomCategory } from "./types";
 
 export interface CategoryDef {
@@ -8,8 +8,10 @@ export interface CategoryDef {
   /** Custom categories show an emoji instead of an icon. */
   emoji?: string;
   custom?: boolean;
-  /** Deleted custom category: kept for history and stats, not selectable for new activities. */
+  /** Deleted category (built-in or custom): kept for history and stats, not selectable for new activities. */
   archived?: boolean;
+  /** Built-in categories can be restored after deletion. */
+  restorable?: boolean;
   /** CSS variable holding the category color. */
   colorVar: string;
   description: string;
@@ -102,16 +104,26 @@ export function customToDef(c: CustomCategory): CategoryDef {
   };
 }
 
+export function builtinToDef(c: CategoryDef, deleted: boolean): CategoryDef {
+  return { ...c, archived: deleted, restorable: deleted };
+}
+
 /**
- * All categories known to the app: built-ins first, then the user's own (including archived ones,
- * so history stays visible). Kept as one live array that the store refreshes whenever data changes.
+ * All categories known to the app: built-ins first (unless deleted by the user), then the user's own
+ * (including archived ones, so history stays visible). One live array the store refreshes on change.
  */
 export const CATEGORIES: CategoryDef[] = [...BUILTIN_CATEGORIES];
 let MAP = new Map<string, CategoryDef>(CATEGORIES.map((c) => [c.id, c]));
 
-export function setCustomCategories(list: CustomCategory[]) {
-  CATEGORIES.splice(0, CATEGORIES.length, ...BUILTIN_CATEGORIES, ...list.map(customToDef));
+export function setCustomCategories(list: CustomCategory[], deletedBuiltins: string[] = []) {
+  CATEGORIES.splice(0, CATEGORIES.length, ...BUILTIN_CATEGORIES.map((c) => builtinToDef(c, deletedBuiltins.includes(c.id))), ...list.map(customToDef));
   MAP = new Map(CATEGORIES.map((c) => [c.id, c]));
+}
+
+/** Restores a deleted built-in category. */
+export function restoreCategory(id: string) {
+  const def = MAP.get(id);
+  return def?.restorable ? def : null;
 }
 
 /** Categories that can be chosen for new sessions and goals. */

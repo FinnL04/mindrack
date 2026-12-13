@@ -2,7 +2,7 @@ import { addDays, endOfMonth, endOfWeek, endOfYear, startOfDay, startOfMonth, st
 import { MindTrackError, newId } from "./mutations";
 import { aggregateDays, heatStats } from "./heatmap";
 import type { AppData, CustomCategory, Goal, GoalMetric, GoalPeriod } from "./types";
-import { isBuiltinCategory } from "./categories";
+import { isBuiltinCategory, getCategory } from "./categories";
 
 /* ---------- Custom categories ---------- */
 
@@ -18,9 +18,10 @@ function checkCategory(data: AppData, input: CategoryInput, ignoreId?: string) {
   if (!name) throw new MindTrackError("Bitte gib einen Namen ein.");
   if (name.length > 40) throw new MindTrackError("Der Name darf höchstens 40 Zeichen lang sein.");
   if (!input.emoji.trim()) throw new MindTrackError("Bitte wähle ein Emoji.");
+  const deletedBuiltins = data.deletedCategories.map((id) => getCategory(id).label.toLowerCase());
   const builtin = ["lesen", "lernen", "skills", "hören", "hoeren", "praxis"];
   const lower = name.toLowerCase();
-  if (builtin.includes(lower) || data.customCategories.some((c) => c.id !== ignoreId && !c.archived && c.name.trim().toLowerCase() === lower))
+  if (builtin.includes(lower) || deletedBuiltins.includes(lower) || data.customCategories.some((c) => c.id !== ignoreId && !c.archived && c.name.trim().toLowerCase() === lower))
     throw new MindTrackError(`Eine Kategorie „${name}“ gibt es schon.`);
 }
 
@@ -37,15 +38,25 @@ export function updateCategory(data: AppData, id: string, input: CategoryInput):
   return { ...data, customCategories: data.customCategories.map((c) => (c.id === id ? { ...c, name: input.name.trim(), emoji: input.emoji.trim(), color: input.color, description: input.description.trim() } : c)) };
 }
 
-/** Sessions keep their category: a used category is archived (still shown in history/stats), an unused one removed. */
+/** Deleting a built-in marks it deleted (history keeps its label); restoring brings it back. */
 export function deleteCategory(data: AppData, id: string): AppData {
-  if (isBuiltinCategory(id)) throw new MindTrackError("Standardkategorien können nicht gelöscht werden.");
   if (data.active?.category === id) throw new MindTrackError("Beende zuerst die laufende Session in dieser Kategorie.");
+  if (isBuiltinCategory(id)) {
+    if (data.deletedCategories.includes(id)) return data;
+    return { ...data, deletedCategories: [...data.deletedCategories, id] };
+  }
+  if (!data.customCategories.some((c) => c.id === id)) throw new MindTrackError("Kategorie nicht gefunden.");
   const used = data.sessions.some((s) => s.category === id) || data.goals.some((g) => g.category === id);
   return {
     ...data,
     customCategories: used ? data.customCategories.map((c) => (c.id === id ? { ...c, archived: true } : c)) : data.customCategories.filter((c) => c.id !== id),
   };
+}
+
+/** Brings a deleted built-in category back. */
+export function restoreDeletedCategory(data: AppData, id: string): AppData {
+  if (!isBuiltinCategory(id) || !data.deletedCategories.includes(id)) throw new MindTrackError("Kategorie nicht gefunden.");
+  return { ...data, deletedCategories: data.deletedCategories.filter((x) => x !== id) };
 }
 
 /* ---------- Goals ---------- */

@@ -2,7 +2,7 @@ import { addDays, endOfDay, startOfDay, startOfMonth, startOfWeek, startOfYear }
 import { goalWindow, type GoalWindow } from "./goals";
 import type { ActivityRewardSettings, AppData, Goal, ProgressEvent, ProgressSettings, ProgressState, Session } from "./types";
 
-export const PROGRESS_BASE_PERCENT = 100;
+export const PROGRESS_BASE_PERCENT = 0;
 export const DEFAULT_LEVEL_COSTS = [100, 1_000, 3_000, 6_000, 10_000, 15_000, 22_000, 30_000, 40_000];
 export const DEFAULT_CUSTOM_ACTIVITY: ActivityRewardSettings = { referenceMinutes: 30, xp: 15, progressPercent: 0.4 };
 
@@ -243,6 +243,7 @@ export function ensureProgress(data: AppData, now: number): AppData {
 }
 
 export function totalProgressPercent(events: ProgressEvent[]): number {
+  // Deliberately uncapped above zero aside from the floor: negative weeks are allowed.
   return Math.max(0, PROGRESS_BASE_PERCENT + events.reduce((sum, e) => sum + e.progressPercent, 0));
 }
 

@@ -19,7 +19,6 @@ const LEVEL_BG = ["var(--surface-2)", "color-mix(in oklab, var(--primary) 30%, v
 const DAY_LABELS = ["Mo", "", "Mi", "", "Fr", "", "So"];
 const CELL = 13,
   GAP = 3;
-
 export function ActivityHeatmap() {
   const data = useAppData();
   const [range, setRange] = useState<HeatRange>("12m");
@@ -77,22 +76,23 @@ export function ActivityHeatmap() {
         <MiniStat icon={<Trophy className="size-4" />} label="Längste Serie" value={`${stats.longest} ${stats.longest === 1 ? "Tag" : "Tage"}`} />
       </div>
       <div ref={wrapRef} className="relative" onMouseLeave={() => setHover(null)}>
-        <div className="overflow-x-auto pb-2" onScroll={() => setHover(null)}>
-          <div className="inline-flex gap-2">
+        {/* Full width on phones: columns flex-shrink so the whole range fits without scrolling. */}
+        <div className="pb-2">
+          <div className="flex justify-center gap-2">
             <div className="flex flex-col pt-5 text-[10px] text-muted-foreground" style={{ gap: GAP }}>
               {DAY_LABELS.map((l, i) => (
                 <span key={i} style={{ height: CELL, lineHeight: `${CELL}px` }}>{l}</span>
               ))}
             </div>
-            <div>
+            <div className="min-w-0 flex-1 max-w-[720px]">
               <div className="relative h-5 text-[10px] text-muted-foreground">
                 {months.map((m) => (
-                  <span key={`${m.col}-${m.label}`} className="absolute top-0" style={{ left: m.col * (CELL + GAP) }}>{m.label}</span>
+                  <span key={`${m.col}-${m.label}`} className="absolute top-0" style={{ left: `${(m.col / Math.max(1, grid.length - 1)) * 100}%` }}>{m.label}</span>
                 ))}
               </div>
               <div className="flex" style={{ gap: GAP }} role="grid" aria-label="Aktivitätskalender">
                 {grid.map((col, i) => (
-                  <div key={i} className="flex flex-col" style={{ gap: GAP }}>
+                  <div key={i} className="flex min-w-0 flex-1 flex-col" style={{ gap: GAP }}>
                     {col.map((d, j) =>
                       d ? (
                         <button
@@ -102,11 +102,11 @@ export function ActivityHeatmap() {
                           onMouseEnter={(e) => show(d, e.currentTarget)}
                           onFocus={(e) => show(d, e.currentTarget)}
                           onClick={(e) => show(d, e.currentTarget)}
-                          className={cn("rounded-[3px] transition-transform hover:scale-125", isSameDay(new Date(d.date), today) && "ring-2 ring-foreground/70 ring-offset-1 ring-offset-card")}
-                          style={{ width: CELL, height: CELL, backgroundColor: LEVEL_BG[d.level] }}
+                          className={cn("aspect-square w-full rounded-[3px] transition-transform hover:scale-125", isSameDay(new Date(d.date), today) && "ring-2 ring-foreground/70 ring-offset-1 ring-offset-card")}
+                          style={{ backgroundColor: LEVEL_BG[d.level] }}
                         />
                       ) : (
-                        <span key={j} style={{ width: CELL, height: CELL }} />
+                        <span key={j} className="aspect-square w-full" />
                       ),
                     )}
                   </div>

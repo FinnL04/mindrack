@@ -21,7 +21,7 @@ const listeners = new Set<() => void>();
 const localKey = (id: string) => `${STORAGE_KEY}:${id}`;
 
 function emit() {
-  setCustomCategories(state?.customCategories ?? []);
+  setCustomCategories(state?.customCategories ?? [], state?.deletedCategories ?? []);
   listeners.forEach((l) => l());
 }
 
@@ -196,6 +196,7 @@ export const actions = {
   },
   updateCategory: (id: string, input: G.CategoryInput) => commit(G.updateCategory(current(), id, input)),
   deleteCategory: (id: string) => commit(G.deleteCategory(current(), id)),
+  restoreCategory: (id: string) => commit(G.restoreDeletedCategory(current(), id)),
   addGoal: (input: G.GoalInput) => {
     const r = G.addGoal(current(), input, now());
     commit(r.data);

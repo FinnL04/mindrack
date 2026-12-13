@@ -139,6 +139,8 @@ export interface AppData {
   books: Book[];
   sessions: Session[];
   customCategories: CustomCategory[];
+  /** Built-in category ids the user deleted; kept so past sessions keep their label. */
+  deletedCategories: string[];
   goals: Goal[];
   active: ActiveSession | null;
   progress: ProgressState;

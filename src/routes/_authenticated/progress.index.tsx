@@ -66,7 +66,7 @@ function ProgressPage() {
     }
     return [...values.entries()].map(([id, xp]) => ({ id, xp })).filter((x) => x.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 3);
   }, [data.progress.events]);
-  const overallDelta = summary.total - 100;
+  const overallDelta = summary.total;
 
   return (
     <div className="space-y-6">
@@ -80,7 +80,10 @@ function ProgressPage() {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary-glow"><Star className="size-4" /> Personal Progress</p>
-            <p className="mt-4 font-display text-5xl font-semibold tabular text-foreground sm:text-6xl">{percent.format(summary.total)} %</p>
+            <p className="mt-4 font-display text-5xl font-semibold tabular text-foreground sm:text-6xl">
+              {percent.format(summary.total)}
+              <span className="ml-1 text-2xl font-semibold text-muted-foreground sm:text-3xl">%</span>
+            </p>
             <p className={cn("mt-3 flex items-center gap-1.5 text-sm font-semibold", overallDelta >= 0 ? "text-success" : "text-destructive")}>
               {overallDelta >= 0 ? <TrendingUp className="size-4" /> : <TrendingDown className="size-4" />}
               {signed(overallDelta)} <span className="font-normal text-muted-foreground">seit Beginn</span>
@@ -88,7 +91,7 @@ function ProgressPage() {
           </div>
           <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/15 text-primary-glow sm:size-16"><Sparkles className="size-6 sm:size-8" /></div>
         </div>
-        <p className="mt-5 max-w-xl text-xs leading-relaxed text-muted-foreground">Startwert: 100 %. Jede gespeicherte Aktivität und Zielabrechnung bleibt als eigener Eintrag erhalten.</p>
+        <p className="mt-5 max-w-xl text-xs leading-relaxed text-muted-foreground">Startwert: 0 %. Jede gespeicherte Aktivität und Zielabrechnung bleibt als eigener Eintrag erhalten.</p>
       </section>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -131,11 +134,11 @@ function ProgressPage() {
         </div>
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chart} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
+            <AreaChart data={chart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs><linearGradient id="progress-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--primary)" stopOpacity={0} /></linearGradient></defs>
               <CartesianGrid vertical={false} stroke="var(--border)" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 10 }} interval="preserveStartEnd" minTickGap={35} />
-              <YAxis domain={["auto", "auto"]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 10 }} tickFormatter={(v: number) => `${v}%`} />
+              <YAxis width={44} domain={[0, "auto"]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 10 }} tickFormatter={(v: number) => `${v}%`} />
               <Tooltip content={<ProgressTooltip />} />
               <Area type="monotone" dataKey="value" stroke="var(--primary-glow)" strokeWidth={2.5} fill="url(#progress-fill)" isAnimationActive />
             </AreaChart>

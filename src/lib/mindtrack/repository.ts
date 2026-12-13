@@ -19,6 +19,7 @@ export function defaultData(now = Date.now()): AppData {
     books: [],
     sessions: [],
     customCategories: [],
+    deletedCategories: [],
     goals: [],
     active: null,
     progress: defaultProgress(),
@@ -36,6 +37,7 @@ export function normalizeData(raw: unknown): AppData {
     books: Array.isArray(r.books) ? r.books : [],
     sessions: Array.isArray(r.sessions) ? r.sessions : [],
     customCategories: Array.isArray(r.customCategories) ? r.customCategories : [],
+    deletedCategories: Array.isArray(r.deletedCategories) ? r.deletedCategories.filter((x): x is string => typeof x === "string") : [],
     goals: Array.isArray(r.goals) ? r.goals.map((g) => ({
       ...g,
       binding: g.binding ?? false,
