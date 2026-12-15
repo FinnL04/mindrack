@@ -17,6 +17,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSessionRouteImport } from './routes/_authenticated/session'
 import { Route as AuthenticatedSessionsRouteImport } from './routes/_authenticated/sessions'
 import { Route as AuthenticatedStatsRouteImport } from './routes/_authenticated/stats'
+import { Route as AuthenticatedStravaCallbackRouteImport } from './routes/_authenticated/strava-callback'
 import { Route as AuthenticatedLibraryIndexRouteImport } from './routes/_authenticated/library.index'
 import { Route as AuthenticatedLibraryBookIdRouteImport } from './routes/_authenticated/library.$bookId'
 import { Route as AuthenticatedProgressIndexRouteImport } from './routes/_authenticated/progress.index'
@@ -61,6 +62,12 @@ const AuthenticatedStatsRoute = AuthenticatedStatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStravaCallbackRoute =
+  AuthenticatedStravaCallbackRouteImport.update({
+    id: '/strava-callback',
+    path: '/strava-callback',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLibraryIndexRoute =
   AuthenticatedLibraryIndexRouteImport.update({
     id: '/library/',
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/session': typeof AuthenticatedSessionRoute
   '/sessions': typeof AuthenticatedSessionsRoute
   '/stats': typeof AuthenticatedStatsRoute
+  '/strava-callback': typeof AuthenticatedStravaCallbackRoute
   '/library/$bookId': typeof AuthenticatedLibraryBookIdRoute
   '/progress/settings': typeof AuthenticatedProgressSettingsRoute
   '/library/': typeof AuthenticatedLibraryIndexRoute
@@ -106,6 +114,7 @@ export interface FileRoutesByTo {
   '/session': typeof AuthenticatedSessionRoute
   '/sessions': typeof AuthenticatedSessionsRoute
   '/stats': typeof AuthenticatedStatsRoute
+  '/strava-callback': typeof AuthenticatedStravaCallbackRoute
   '/': typeof AuthenticatedIndexRoute
   '/library/$bookId': typeof AuthenticatedLibraryBookIdRoute
   '/progress/settings': typeof AuthenticatedProgressSettingsRoute
@@ -121,6 +130,7 @@ export interface FileRoutesById {
   '/_authenticated/session': typeof AuthenticatedSessionRoute
   '/_authenticated/sessions': typeof AuthenticatedSessionsRoute
   '/_authenticated/stats': typeof AuthenticatedStatsRoute
+  '/_authenticated/strava-callback': typeof AuthenticatedStravaCallbackRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/library/$bookId': typeof AuthenticatedLibraryBookIdRoute
   '/_authenticated/progress/settings': typeof AuthenticatedProgressSettingsRoute
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/sessions'
     | '/stats'
+    | '/strava-callback'
     | '/library/$bookId'
     | '/progress/settings'
     | '/library/'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/sessions'
     | '/stats'
+    | '/strava-callback'
     | '/'
     | '/library/$bookId'
     | '/progress/settings'
@@ -163,6 +175,7 @@ export interface FileRouteTypes {
     | '/_authenticated/session'
     | '/_authenticated/sessions'
     | '/_authenticated/stats'
+    | '/_authenticated/strava-callback'
     | '/_authenticated/'
     | '/_authenticated/library/$bookId'
     | '/_authenticated/progress/settings'
@@ -233,6 +246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStatsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/strava-callback': {
+      id: '/_authenticated/strava-callback'
+      path: '/strava-callback'
+      fullPath: '/strava-callback'
+      preLoaderRoute: typeof AuthenticatedStravaCallbackRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/library/': {
       id: '/_authenticated/library/'
       path: '/library'
@@ -270,6 +290,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSessionRoute: typeof AuthenticatedSessionRoute
   AuthenticatedSessionsRoute: typeof AuthenticatedSessionsRoute
   AuthenticatedStatsRoute: typeof AuthenticatedStatsRoute
+  AuthenticatedStravaCallbackRoute: typeof AuthenticatedStravaCallbackRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedLibraryBookIdRoute: typeof AuthenticatedLibraryBookIdRoute
   AuthenticatedProgressSettingsRoute: typeof AuthenticatedProgressSettingsRoute
@@ -283,6 +304,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSessionRoute: AuthenticatedSessionRoute,
   AuthenticatedSessionsRoute: AuthenticatedSessionsRoute,
   AuthenticatedStatsRoute: AuthenticatedStatsRoute,
+  AuthenticatedStravaCallbackRoute: AuthenticatedStravaCallbackRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedLibraryBookIdRoute: AuthenticatedLibraryBookIdRoute,
   AuthenticatedProgressSettingsRoute: AuthenticatedProgressSettingsRoute,

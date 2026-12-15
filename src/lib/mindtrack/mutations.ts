@@ -218,6 +218,9 @@ export interface ManualInput {
   bookId: string | null;
   startPage: number | null;
   endPage: number | null;
+  /** Set only for sessions brought in from another service. */
+  source?: "strava";
+  sourceId?: string;
 }
 
 export function addManualSession(data: AppData, input: ManualInput, now: number): { data: AppData; session: Session } {
@@ -250,6 +253,8 @@ export function addManualSession(data: AppData, input: ManualInput, now: number)
     endPage,
     pagesRead,
     manual: true,
+    ...(input.source ? { source: input.source } : {}),
+    ...(input.sourceId ? { sourceId: input.sourceId } : {}),
   };
   let next: AppData = { ...data, sessions: [session, ...data.sessions] };
   if (book && endPage != null) {

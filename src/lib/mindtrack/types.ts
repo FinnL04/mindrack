@@ -72,6 +72,10 @@ export interface Session {
   endPage: number | null;
   pagesRead: number | null;
   manual: boolean;
+  /** Where the session came from; absent for anything tracked in MindTrack itself. */
+  source?: "strava";
+  /** The provider's own id, so importing the same range twice never duplicates a session. */
+  sourceId?: string;
 }
 
 export interface ActiveSession {
