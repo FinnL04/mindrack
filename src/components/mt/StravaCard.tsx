@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getRouteApi } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Activity, Link2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,32 +22,49 @@ type Status = { configured: boolean; connected: boolean; athleteName: string | n
 /** Connects the signed-in account's own Strava and imports its activities as Fitness sessions. */
 export function StravaCard() {
   const data = useAppData();
-  const [status, setStatus] = useState<Status | null>(null);
+  const { user } = getRouteApi("/_authenticated").useRouteContext();
+  const fetchStatus = useServerFn(getStravaStatus);
+  const startConnection = useServerFn(startStravaConnect);
+  const fetchActivities = useServerFn(importStravaActivities);
+  const removeConnection = useServerFn(disconnectStrava);
+  const statusQuery = useQuery({ queryKey: ["strava-status", user.id], queryFn: () => fetchStatus() });
+  const status: Status | undefined = statusQuery.data;
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState<"" | "connect" | "import" | "disconnect">("");
 
-  useEffect(() => {
-    let alive = true;
-    void getStravaStatus()
-      .then((s) => {
-        if (alive) setStatus(s);
-      })
-      .catch(() => {
-        if (alive) setStatus({ configured: false, connected: false, athleteName: null });
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   async function connect() {
+    if (window.location.origin !== "https://mindrack.lovable.app") {
+      toast.info("Bitte verbinde Strava auf mindrack.lovable.app, nachdem die Änderungen veröffentlicht wurden.");
+      return;
+    }
     setBusy("connect");
+    const popup = window.open("", "mindtrack-strava", "width=600,height=750");
+    if (!popup) { setBusy(""); toast.error("Bitte erlaube Pop-up-Fenster für die Strava-Anmeldung."); return; }
     try {
       const state = crypto.randomUUID();
       window.sessionStorage.setItem(STRAVA_STATE_KEY, state);
-      const { authorizationUrl } = await startStravaConnect({ data: { state } });
-      window.location.assign(authorizationUrl);
+      const { authorizationUrl, state: signedState } = await startConnection({ data: { state } });
+      window.sessionStorage.setItem(STRAVA_STATE_KEY, signedState);
+      popup.sessionStorage.setItem(STRAVA_STATE_KEY, signedState);
+      const onMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin || event.source !== popup || event.data?.type !== "mindtrack-strava-connected") return;
+        window.removeEventListener("message", onMessage);
+        window.clearInterval(timer);
+        setBusy("");
+        void statusQuery.refetch();
+        toast.success("Strava verbunden");
+      };
+      window.addEventListener("message", onMessage);
+      const timer = window.setInterval(() => {
+        if (!popup.closed) return;
+        window.clearInterval(timer);
+        window.removeEventListener("message", onMessage);
+        setBusy("");
+      }, 500);
+      popup.location.assign(authorizationUrl);
     } catch (e) {
+      popup.close();
       toast.error((e as Error).message);
       window.sessionStorage.removeItem(STRAVA_STATE_KEY);
       setBusy("");
@@ -54,7 +74,7 @@ export function StravaCard() {
   async function importActivities() {
     setBusy("import");
     try {
-      const result = await importStravaActivities({ data: { days } });
+      const result = await fetchActivities({ data: { days } });
       if (!result.connected) {
         toast.error("Strava ist nicht verbunden.");
         return;
@@ -76,8 +96,8 @@ export function StravaCard() {
   async function disconnect() {
     setBusy("disconnect");
     try {
-      await disconnectStrava();
-      setStatus({ configured: true, connected: false, athleteName: null });
+      await removeConnection();
+      await statusQuery.refetch();
       toast.success("Strava getrennt");
     } catch (e) {
       toast.error((e as Error).message);
@@ -89,7 +109,9 @@ export function StravaCard() {
   return (
     <Card>
       <SectionTitle>Strava</SectionTitle>
-      {!status ? (
+      {statusQuery.isError ? (
+        <div><p className="text-sm text-destructive">Die Strava-Verbindung konnte nicht geprüft werden.</p><Button variant="soft" onClick={() => void statusQuery.refetch()}>Erneut prüfen</Button></div>
+      ) : !status ? (
         <p className="text-sm text-muted-foreground">Verbindung wird geprüft …</p>
       ) : !status.configured ? (
         <p className="text-sm text-muted-foreground">

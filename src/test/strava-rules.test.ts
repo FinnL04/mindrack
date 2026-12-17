@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildStravaAuthUrl, filterNewActivities, formatKilometres, stravaActivityToSession, STRAVA_SCOPES, type StravaActivity, type StravaSessionInput } from "@/lib/mindtrack/strava";
+import { applyStravaSessions, buildStravaAuthUrl, filterNewActivities, formatKilometres, stravaActivityToSession, STRAVA_SCOPES, type StravaActivity, type StravaSessionInput } from "@/lib/mindtrack/strava";
+import { defaultData } from "@/lib/mindtrack/repository";
+import { ensureProgress, totalXp, updateProgressSettings } from "@/lib/mindtrack/progress";
 import type { Session } from "@/lib/mindtrack/types";
 
 const activity = (over: Partial<StravaActivity> = {}): StravaActivity => ({
@@ -66,8 +68,8 @@ describe("Strava-Verbindung", () => {
 
   it("lehnt Aktivitäten ohne Dauer oder ohne Zeitpunkt ab", () => {
     expect(stravaActivityToSession(activity({ elapsed_time: 0 }))).toBeNull();
-    expect(stravaActivityToSession(activity({ elapsed_time: undefined }))).toBeNull();
-    expect(stravaActivityToSession(activity({ start_date: undefined, start_date_local: undefined }))).toBeNull();
+    expect(stravaActivityToSession({ id: 42, start_date: "2026-12-15T07:30:00Z" })).toBeNull();
+    expect(stravaActivityToSession({ id: 42, elapsed_time: 1800 })).toBeNull();
     expect(stravaActivityToSession(activity({ start_date: "kein datum" }))).toBeNull();
   });
 
@@ -91,5 +93,21 @@ describe("Strava-Verbindung", () => {
     expect(formatKilometres(12340)).toBe("12 km");
     expect(formatKilometres(0)).toBe("");
     expect(formatKilometres(undefined)).toBe("");
+  });
+});
+
+describe("Strava Fitness XP", () => {
+  it("verwendet vorhandene Fitness-Belohnungen und belohnt wiederholten Import nicht doppelt", () => {
+    const now = Date.parse("2026-12-15T12:00:00Z");
+    const base = defaultData(now);
+    const configured = updateProgressSettings(base, { ...base.progress.settings, activityRewards: { ...base.progress.settings.activityRewards, fitness: { unit: "units", referenceMinutes: 1, xp: 37, progressPercent: 0.6 } } });
+    const first = applyStravaSessions(configured, [input("1")], now);
+    const rewarded = ensureProgress(first.data, now);
+    expect(first.added).toBe(1);
+    expect(totalXp(rewarded.progress.events)).toBe(37);
+    const second = applyStravaSessions(rewarded, [input("1")], now);
+    expect(second.added).toBe(0);
+    expect(second.data.sessions).toHaveLength(1);
+    expect(totalXp(ensureProgress(second.data, now).progress.events)).toBe(37);
   });
 });

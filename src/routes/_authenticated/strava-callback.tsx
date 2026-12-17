@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,9 +9,9 @@ import { STRAVA_STATE_KEY } from "@/lib/mindtrack/strava";
 
 export const Route = createFileRoute("/_authenticated/strava-callback")({
   validateSearch: (search: Record<string, unknown>) => ({
-    code: typeof search.code === "string" ? search.code : "",
-    state: typeof search.state === "string" ? search.state : "",
-    error: typeof search.error === "string" ? search.error : "",
+    code: typeof search["code"] === "string" ? search["code"] : "",
+    state: typeof search["state"] === "string" ? search["state"] : "",
+    error: typeof search["error"] === "string" ? search["error"] : "",
   }),
   head: () => ({
     meta: [
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/strava-callback")({
 function StravaCallback() {
   const { code, state, error } = Route.useSearch();
   const navigate = useNavigate();
+  const complete = useServerFn(completeStravaConnect);
   const [message, setMessage] = useState("Deine Strava-Verbindung wird gespeichert …");
   const started = useRef(false);
 
@@ -51,13 +53,16 @@ function StravaCallback() {
       return;
     }
 
-    void completeStravaConnect({ data: { code } })
+    void complete({ data: { code, state } })
       .then((result) => {
         toast.success(result.athleteName ? `Strava verbunden als ${result.athleteName}` : "Strava verbunden");
-        navigate({ to: "/profile", replace: true });
+        if (window.opener) {
+          window.opener.postMessage({ type: "mindtrack-strava-connected" }, window.location.origin);
+          window.close();
+        } else navigate({ to: "/profile", replace: true });
       })
       .catch((e: unknown) => setMessage((e as Error).message || "Die Verbindung konnte nicht gespeichert werden."));
-  }, [code, state, error, navigate]);
+  }, [code, state, error, navigate, complete]);
 
   return (
     <div className="space-y-6">

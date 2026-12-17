@@ -33,3 +33,5 @@ use the editor.
 - App pages live under src/routes/_authenticated (client-only gate via supabase.auth.getUser, redirect to /auth); why: only signed-in users may use the app and the session lives in browser storage.
 - Each account's whole AppData document is one jsonb row in public.user_data (RLS own row); store.ts caches it per user in localStorage, pushes debounced, pulls on focus; why: simple multi-device sync with last-write-wins.
 - Personal Progress stores immutable reward/penalty events with materialized XP and percent values in progress.ts; why: settings edits and level-cost changes must never rewrite history, and source IDs prevent duplicate rewards.
+
+- Strava provider credentials are encrypted and accessed only by authenticated server functions via the server-only connection table; why: provider tokens must never reach browser storage or responses.

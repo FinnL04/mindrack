@@ -2,7 +2,8 @@
  * Pure Strava helpers: no secrets, no network. Everything here runs in the browser
  * and in tests, so the mapping rules can be checked without a Strava account.
  */
-import type { Session } from "./types";
+import { addManualSession } from "./mutations";
+import type { AppData, Session } from "./types";
 
 /** What MindTrack asks Strava for: read the athlete's own activities and their name. */
 export const STRAVA_SCOPES = "activity:read_all,profile:read_all";
@@ -61,7 +62,7 @@ export function formatKilometres(meters: number | undefined): string {
  */
 export function stravaActivityToSession(activity: StravaActivity): StravaSessionInput | null {
   const seconds = activity.elapsed_time ?? 0;
-  if (!(seconds > 0)) return null;
+  if (!Number.isSafeInteger(activity.id) || activity.id <= 0 || !Number.isFinite(seconds) || !(seconds > 0)) return null;
 
   const raw = activity.start_date ?? activity.start_date_local;
   if (!raw) return null;
@@ -101,4 +102,17 @@ export function filterNewActivities(activities: StravaSessionInput[], existing: 
     seen.add(a.sourceId);
     return true;
   });
+}
+
+/** Apply a batch against the latest data, not a stale screen snapshot. */
+export function applyStravaSessions(data: AppData, inputs: StravaSessionInput[], now: number) {
+  let next = data;
+  let added = 0;
+  for (const input of filterNewActivities(inputs, data.sessions)) {
+    try {
+      next = addManualSession(next, { ...input, bookId: null, startPage: null, endPage: null }, now).data;
+      added++;
+    } catch { /* Skip unusable activities without blocking the batch. */ }
+  }
+  return { data: next, added };
 }

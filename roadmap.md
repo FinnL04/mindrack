@@ -23,4 +23,10 @@
 - [x] Verbindliche/pausierbare Ziele mit einmaliger Abrechnung, ohne XP-Verlust bei Minuspunkten
 - [x] Progress in der Navigation (Desktop-Seitenleiste, mobile Leiste unten; Profil oben rechts auf dem Handy)
 - [x] Konkrete Regeltests (31 Tests, alle bestanden)
-- [ ] Zentrale Abläufe im Browser prüfen
+- [ ] Angemeldete Abläufe im Browser prüfen – externe Supabase erlaubt keine Testsitzung; Anmeldungsschutz geprüft
+
+## Strava
+- [x] Profilkarte und Import als Fitness-Sessions vorbereiten
+- [x] Servergeschützte, verschlüsselte Speicherung der Verbindung
+- [x] Strava-Regeltests und Sicherheitsprüfung abschließen (45 Tests bestanden)
+- [ ] Echte Verbindung prüfen – wartet auf die registrierte Strava-API-App und Zugangsdaten

@@ -3,7 +3,7 @@ import { defaultData, normalizeData, STORAGE_KEY } from "./repository";
 import * as M from "./mutations";
 import * as G from "./goals";
 import type { AppData, ProgressSettings } from "./types";
-import type { StravaSessionInput } from "./strava";
+import { applyStravaSessions, type StravaSessionInput } from "./strava";
 import * as P from "./progress";
 
 import { pullCloud, pushCloud } from "./cloud";
@@ -180,18 +180,9 @@ export const actions = {
   },
   /** Stores imported Strava activities; anything that breaks the session rules is skipped. */
   importStravaSessions: (inputs: StravaSessionInput[]) => {
-    let next = current();
-    let added = 0;
-    for (const input of inputs) {
-      try {
-        next = M.addManualSession(next, { ...input, bookId: null, startPage: null, endPage: null }, now()).data;
-        added++;
-      } catch {
-        // One unusable activity must not block the rest of the import.
-      }
-    }
-    if (added > 0) commit(next);
-    return added;
+    const result = applyStravaSessions(current(), inputs, now());
+    if (result.added > 0) commit(result.data);
+    return result.added;
   },
   updateSession: (id: string, patch: M.SessionPatch) => {
     const before = current();

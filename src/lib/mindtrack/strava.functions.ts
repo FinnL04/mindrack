@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { buildStravaAuthUrl, stravaActivityToSession, STRAVA_CALLBACK_PATH, type StravaActivity, type StravaSessionInput } from "./strava";
 
@@ -32,7 +33,9 @@ export const getStravaStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const configured = Boolean(process.env["STRAVA_CLIENT_ID"] && process.env["STRAVA_CLIENT_SECRET"]);
-    const { data, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    setResponseHeader("Cache-Control", "no-store");
+    const { data, error } = await supabaseAdmin
       .from("strava_connections")
       .select("athlete_name")
       .eq("user_id", context.userId)
@@ -44,20 +47,22 @@ export const getStravaStatus = createServerFn({ method: "GET" })
 /** Builds the Strava consent page for this account. The caller keeps the state in sessionStorage. */
 export const startStravaConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { state: string }) => input)
-  .handler(async ({ data }) => {
+  .inputValidator((input) => z.object({ state: z.string().min(1).max(100) }).parse(input))
+  .handler(async ({ data, context }) => {
     const { clientId } = credentials();
-    const request = getRequest();
-    if (!request) throw new Error("Die Strava-Anmeldung muss aus der App starten.");
-    const origin = new URL(request.url).origin;
-    return { authorizationUrl: buildStravaAuthUrl({ clientId, redirectUri: `${origin}${STRAVA_CALLBACK_PATH}`, state: data.state }) };
+    const { signState } = await import("./stravaCrypto.server");
+    const state = await signState(context.userId, data.state);
+    return { state, authorizationUrl: buildStravaAuthUrl({ clientId, redirectUri: `https://mindrack.lovable.app${STRAVA_CALLBACK_PATH}`, state }) };
   });
 
 /** Swaps the one-time code from Strava for tokens and stores them on this account's row. */
 export const completeStravaConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { code: string }) => input)
+  .inputValidator((input) => z.object({ code: z.string().min(1).max(2048), state: z.string().min(1).max(2048) }).parse(input))
   .handler(async ({ data, context }) => {
+    const { encryptToken, verifyState } = await import("./stravaCrypto.server");
+    await verifyState(data.state, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { clientId, clientSecret } = credentials();
     const res = await fetch(TOKEN_URL, {
       method: "POST",
@@ -77,11 +82,11 @@ export const completeStravaConnect = createServerFn({ method: "POST" })
 
     const name = athleteName(token.athlete);
     const expiresAt = new Date((token.expires_at ?? Math.floor(Date.now() / 1000) + 3600) * 1000).toISOString();
-    const { error } = await context.supabase.from("strava_connections").upsert(
+    const { error } = await supabaseAdmin.from("strava_connections").upsert(
       {
         user_id: context.userId,
-        access_token: token.access_token,
-        refresh_token: token.refresh_token,
+        access_token: await encryptToken(token.access_token),
+        refresh_token: await encryptToken(token.refresh_token),
         expires_at: expiresAt,
         athlete_id: token.athlete?.id ?? null,
         athlete_name: name,
@@ -96,7 +101,8 @@ export const completeStravaConnect = createServerFn({ method: "POST" })
 export const disconnectStrava = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { error } = await context.supabase.from("strava_connections").delete().eq("user_id", context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("strava_connections").delete().eq("user_id", context.userId);
     if (error) throw error;
     return { ok: true as const };
   });
@@ -107,10 +113,12 @@ export const disconnectStrava = createServerFn({ method: "POST" })
  */
 export const importStravaActivities = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { days: number }) => input)
+  .inputValidator((input) => z.object({ days: z.number().int().min(1).max(365) }).parse(input))
   .handler(async ({ data, context }): Promise<{ connected: boolean; activities: StravaSessionInput[] }> => {
+    const { encryptToken, decryptToken } = await import("./stravaCrypto.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const days = Math.max(1, Math.min(365, Math.floor(data.days)));
-    const { data: conn, error } = await context.supabase
+    const { data: conn, error } = await supabaseAdmin
       .from("strava_connections")
       .select("access_token, refresh_token, expires_at")
       .eq("user_id", context.userId)
@@ -118,13 +126,13 @@ export const importStravaActivities = createServerFn({ method: "POST" })
     if (error) throw error;
     if (!conn) return { connected: false, activities: [] };
 
-    let accessToken = conn.access_token;
+    let accessToken = await decryptToken(conn.access_token);
     if (new Date(conn.expires_at).getTime() <= Date.now() + 60_000) {
       const { clientId, clientSecret } = credentials();
       const refreshed = await fetch(TOKEN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, grant_type: "refresh_token", refresh_token: conn.refresh_token }),
+        body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, grant_type: "refresh_token", refresh_token: await decryptToken(conn.refresh_token) }),
       });
       const refreshText = await refreshed.text();
       if (!refreshed.ok) throw new Error("Die Strava-Verbindung ist abgelaufen. Bitte verbinde Strava erneut.");
@@ -136,11 +144,11 @@ export const importStravaActivities = createServerFn({ method: "POST" })
       }
       if (!token.access_token || !token.refresh_token) throw new Error("Die Strava-Verbindung ist abgelaufen. Bitte verbinde Strava erneut.");
       accessToken = token.access_token;
-      const { error: saveError } = await context.supabase
+      const { error: saveError } = await supabaseAdmin
         .from("strava_connections")
         .update({
-          access_token: token.access_token,
-          refresh_token: token.refresh_token,
+          access_token: await encryptToken(token.access_token),
+          refresh_token: await encryptToken(token.refresh_token),
           expires_at: new Date((token.expires_at ?? Math.floor(Date.now() / 1000) + 3600) * 1000).toISOString(),
         })
         .eq("user_id", context.userId);
@@ -164,6 +172,7 @@ export const importStravaActivities = createServerFn({ method: "POST" })
       if (!Array.isArray(batch) || batch.length === 0) break;
       collected.push(...(batch as StravaActivity[]));
       if (batch.length < 100) break;
+      if (page === 5) throw new Error("Dieser Zeitraum enthält zu viele Aktivitäten. Bitte wähle einen kürzeren Zeitraum.");
     }
 
     return {
