@@ -1,0 +1,17 @@
+{
+  "projectId": "73631836",
+  "functions": {
+    "hevy-connect": {
+      "hasChanged": false,
+      "hash": "ca9befcf118e81644734f39a4bf91eb820412150c6664d7b6ad7d9581b340b76"
+    },
+    "hevy-sync": {
+      "hasChanged": false,
+      "hash": "531b316740a756552afa89ce4e1508c09e931f32e56faf9666dd71dcbdbe02b7"
+    },
+    "hevy-webhook": {
+      "hasChanged": false,
+      "hash": "2c571238cf023f6454ef167d2a4005ef7c4daa550f44930bfdb05ca744f50aa0"
+    }
+  }
+}

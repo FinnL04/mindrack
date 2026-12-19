@@ -1,1 +1,10 @@
 project_id = "jlxdhubvnjuwhmlazoap"
+
+[functions.hevy-connect]
+verify_jwt = true
+
+[functions.hevy-sync]
+verify_jwt = true
+
+[functions.hevy-webhook]
+verify_jwt = false
