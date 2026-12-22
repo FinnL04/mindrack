@@ -158,7 +158,7 @@ function WeekStats({ offset }: { offset: number }) {
         <Stat label="Aktivste Kategorie" value={<TopCat id={topCategory(p.sessions)} />} />
       </div>
       <Card>
-        <SectionTitle action={<CategoryLegend />}>Lernzeit pro Wochentag</SectionTitle>
+        <SectionTitle action={<CategoryLegend values={p.byCat} />}>Lernzeit pro Wochentag</SectionTitle>
         <StackedBars data={days} unit="min" height={260} />
       </Card>
       <CategoryCard byCat={p.byCat} />
@@ -183,7 +183,7 @@ function MonthStats({ offset }: { offset: number }) {
         <Stat label="Bücher beendet" value={formatNumber(booksCompletedIn(p.books, p.range).length)} />
       </div>
       <Card>
-        <SectionTitle action={<CategoryLegend />}>Lernzeit pro Tag</SectionTitle>
+        <SectionTitle action={<CategoryLegend values={p.byCat} />}>Lernzeit pro Tag</SectionTitle>
         <StackedBars data={days} unit="min" height={240} />
       </Card>
       <CategoryCard byCat={p.byCat} />
@@ -208,7 +208,7 @@ function YearStats({ offset }: { offset: number }) {
         <Stat label="Ø pro aktivem Monat" value={activeMonths ? formatDuration(p.total / activeMonths, { short: true }) : "–"} />
       </div>
       <Card>
-        <SectionTitle action={<CategoryLegend />}>Monatliche Entwicklung</SectionTitle>
+        <SectionTitle action={<CategoryLegend values={p.byCat} />}>Monatliche Entwicklung</SectionTitle>
         <StackedBars data={months} unit="h" height={260} />
       </Card>
       <CategoryCard byCat={p.byCat} />
@@ -272,7 +272,7 @@ function AllStats() {
       </div>
       <CategoryCard byCat={s.byCat} />
       <Card>
-        <SectionTitle action={<CategoryLegend />}>Dieses Jahr</SectionTitle>
+        <SectionTitle action={<CategoryLegend values={s.byCat} />}>Dieses Jahr</SectionTitle>
         <StackedBars data={s.thisYear} unit="h" height={220} />
       </Card>
     </div>

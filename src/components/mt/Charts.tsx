@@ -96,10 +96,12 @@ export function CategoryDonut({ values, size = 180 }: { values: Record<CategoryI
   );
 }
 
-export function CategoryLegend() {
+export function CategoryLegend({ values }: { values: Record<CategoryId, number> }) {
+  const categories = CATEGORIES.filter((c) => (values[c.id] ?? 0) > 0);
+  if (categories.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-      {CATEGORIES.map((c) => (
+      {categories.map((c) => (
         <span key={c.id} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span className="size-2 rounded-full" style={{ backgroundColor: c.colorVar }} />
           {c.label}

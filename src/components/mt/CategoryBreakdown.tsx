@@ -4,8 +4,9 @@ import type { CategoryId } from "@/lib/mindtrack/types";
 import { CategoryIcon, ProgressBar } from "./primitives";
 
 export function CategoryBreakdown({ values }: { values: Record<CategoryId, number> }) {
-  const list = CATEGORIES.filter((c) => !c.custom || (!c.archived) || (values[c.id] ?? 0) > 0);
+  const list = CATEGORIES.filter((c) => (values[c.id] ?? 0) > 0);
   const total = list.reduce((s, c) => s + (values[c.id] ?? 0), 0);
+  if (list.length === 0) return <p className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">In diesem Zeitraum noch keine Kategorien genutzt.</p>;
   return (
     <ul className="space-y-4">
       {list.map((c) => {

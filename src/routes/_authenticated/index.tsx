@@ -98,7 +98,7 @@ function Dashboard() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
-          <SectionTitle action={<CategoryLegend />}>Wochenübersicht</SectionTitle>
+          <SectionTitle action={<CategoryLegend values={stats.byCat} />}>Wochenübersicht</SectionTitle>
           <StackedBars data={stats.days} unit="min" />
         </Card>
         <Card className="lg:col-span-2">
