@@ -104,7 +104,7 @@ function ProgressPage() {
       categories,
     };
   }, [data.profile.createdAt, data.progress.events, data.sessions, statsPeriod, summary.now]);
-  const categoryBarMax = Math.max(0.001, ...periodStats.categories.map((category) => category.progress));
+  const positiveProgressTotal = Math.max(0, periodStats.categories.reduce((sum, category) => sum + Math.max(0, category.progress), 0));
   const overallDelta = summary.total;
 
   return (
@@ -191,24 +191,24 @@ function ProgressPage() {
         >
           Progress-Statistiken
         </SectionTitle>
-        <p className="mb-4 text-sm text-muted-foreground">Deine Entwicklung im ausgewählten Zeitraum – nach Kategorie aufgeschlüsselt.</p>
+        <p className="mb-4 text-sm text-muted-foreground">Was in diesem Zeitraum wirklich dazugekommen ist – mit einem fairen Vergleich zwischen deinen Kategorien.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Progress</p><p className={cn("mt-1 text-lg font-semibold tabular", periodStats.progress >= 0 ? "text-success" : "text-destructive")}>{signed(periodStats.progress)}</p></div>
-          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">XP gesammelt</p><p className="mt-1 text-lg font-semibold tabular text-primary-glow">{periodStats.xp > 0 ? "+" : ""}{integer.format(periodStats.xp)} XP</p></div>
-          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Sessions</p><p className="mt-1 text-lg font-semibold tabular text-foreground">{integer.format(periodStats.sessions)}</p></div>
-          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Aktive Tage</p><p className="mt-1 text-lg font-semibold tabular text-foreground">{integer.format(periodStats.activeDays)}</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Progress</p><p className={cn("mt-1 text-lg font-semibold tabular", periodStats.progress >= 0 ? "text-success" : "text-destructive")}>{signed(periodStats.progress)}</p><p className="mt-1 text-[11px] text-muted-foreground">Netto im Zeitraum</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">XP gesammelt</p><p className="mt-1 text-lg font-semibold tabular text-primary-glow">{periodStats.xp > 0 ? "+" : ""}{integer.format(periodStats.xp)} XP</p><p className="mt-1 text-[11px] text-muted-foreground">aus Aktivitäten und Zielen</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Sessions</p><p className="mt-1 text-lg font-semibold tabular text-foreground">{integer.format(periodStats.sessions)}</p><p className="mt-1 text-[11px] text-muted-foreground">abgeschlossene Einheiten</p></div>
+          <div className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-muted-foreground">Aktive Tage</p><p className="mt-1 text-lg font-semibold tabular text-foreground">{integer.format(periodStats.activeDays)}</p><p className="mt-1 text-[11px] text-muted-foreground">mit mindestens einer Session</p></div>
         </div>
         <div className="mt-5 space-y-3">
           {periodStats.categories.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">In diesem Zeitraum gibt es noch keine Kategorie-Daten.</p> : periodStats.categories.map((category) => {
             const definition = getCategory(category.id);
+            const share = positiveProgressTotal > 0 && category.progress > 0 ? category.progress / positiveProgressTotal * 100 : 0;
             return <div key={category.id} className="rounded-2xl bg-surface p-3 sm:p-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-start gap-3">
                 <CategoryIcon id={category.id} size="sm" />
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{definition.label}</p><p className="text-xs text-muted-foreground">{category.sessions} {category.sessions === 1 ? "Session" : "Sessions"} · {formatDuration(category.durationMs, { short: true })}</p></div>
-                <span className={cn("shrink-0 text-sm font-semibold tabular", category.progress >= 0 ? "text-success" : "text-destructive")}>{signed(category.progress)}</span>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{definition.label}</p><p className="mt-0.5 text-xs text-muted-foreground">{category.sessions} {category.sessions === 1 ? "Session" : "Sessions"} · {formatDuration(category.durationMs, { short: true })}</p></div>
+                <div className="text-right"><p className={cn("text-sm font-semibold tabular", category.progress >= 0 ? "text-success" : "text-destructive")}>{signed(category.progress)}</p><p className="mt-0.5 text-xs tabular text-muted-foreground">{category.xp > 0 ? "+" : ""}{integer.format(category.xp)} XP</p></div>
               </div>
-              <ProgressBar value={category.progress > 0 ? category.progress / categoryBarMax * 100 : 0} color={definition.colorVar} className="mt-3 h-1.5" />
-              <div className="mt-2 flex justify-end text-xs tabular text-muted-foreground"><span>{category.xp > 0 ? "+" : ""}{integer.format(category.xp)} XP</span></div>
+              {category.progress > 0 ? <div className="mt-3"><div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground"><span>Anteil am Progress-Plus</span><span className="tabular">{percent.format(share)} %</span></div><ProgressBar value={share} color={definition.colorVar} className="h-1.5" /></div> : <p className="mt-3 text-[11px] text-destructive">In diesem Zeitraum ein negativer Beitrag</p>}
             </div>;
           })}
         </div>
